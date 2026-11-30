@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ seo_title|default:brand_name }}{% endblock %}
+
+{% block content %}
+<h1 class="visually-hidden">{{ brand_name }}</h1>
+<div class="homepage-sections">
+  {# Categories come first, or right after an opening banner, unless the page already places them. #}
+  {% if not has_category_section and section_contexts.0.section_type != "hero_slider" %}
+    {% include "includes/category_grid.html" %}
+  {% endif %}
+  {% for block in section_contexts %}
+    {% include block.partial with section_context=block.context %}
+    {% if forloop.first and block.section_type == "hero_slider" and not has_category_section %}
+      {% include "includes/category_grid.html" %}
+    {% endif %}
+  {% endfor %}
+  {% if deals %}
+    {% trans "Offers" as deals_title %}
+    {% include "catalog/partials/product_rail.html" with rail_title=deals_title products=deals %}
+  {% endif %}
+  {% include "cms/sections/_trust_strip.html" %}
+</div>
+{% endblock %}

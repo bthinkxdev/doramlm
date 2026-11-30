@@ -1,0 +1,128 @@
+"""Bounded, indexed reads of both trees. Nothing here loads a whole network."""
+
+from __future__ import annotations
+
+from django.db.models import Count, Q
+
+from network.models import BinaryPosition, SponsorNode
+
+MAX_TREE_DEPTH = 4  # at most 31 nodes per response
+
+
+def public_node(position: BinaryPosition) -> dict:
+    """The only fields about another member that the network views may expose."""
+    member = position.member
+    return {
+        "member_id": member.member_id,
+        "name": display_name(member.full_name),
+        "status": member.status,
+        "activated": member.activated_at is not None,
+        "verified": member.kyc_status == "verified",
+        "side": position.side,
+        "placed_on": position.placed_at.date().isoformat(),
+    }
+
+
+def display_name(full_name: str) -> str:
+    """First name plus surname initial."""
+    parts = full_name.split()
+    if not parts:
+        return ""
+    return parts[0] if len(parts) == 1 else f"{parts[0]} {parts[-1][0]}."
+
+
+def team_counts(member) -> dict:
+    position = BinaryPosition.objects.filter(member=member).first()
+    empty = {"left": 0, "right": 0, "left_activated": 0, "right_activated": 0, "total": 0}
+    if position is None:
+        return empty
+    left = Q(path__startswith=position.path + "L")
+    right = Q(path__startswith=position.path + "R")
+    activated = Q(member__activated_at__isnull=False)
+    counts = BinaryPosition.objects.filter(left | right).aggregate(
+        left=Count("id", filter=left),
+        right=Count("id", filter=right),
+        left_activated=Count("id", filter=left & activated),
+        right_activated=Count("id", filter=right & activated),
+    )
+    counts["total"] = counts["left"] + counts["right"]
+    return counts
+
+
+def binary_tree(viewer_member, root_member, depth: int = 2) -> dict | None:
+    """
+    A bounded slice of the placement tree rooted at ``root_member``.
+
+    Returns None when the requested root is not inside the viewer's own subtree.
+    ``viewer_member=None`` means an administrator.
+    """
+    depth = max(1, min(int(depth), MAX_TREE_DEPTH))
+    root = BinaryPosition.objects.select_related("member").filter(member=root_member).first()
+    if root is None:
+        return None
+    viewer_path = ""
+    if viewer_member is not None:
+        viewer = BinaryPosition.objects.filter(member=viewer_member).first()
+        if viewer is None or not root.path.startswith(viewer.path):
+            return None
+        viewer_path = viewer.path
+
+    rows = list(
+        BinaryPosition.objects.select_related("member")
+        .filter(path__startswith=root.path, depth__lte=root.depth + depth)
+        .order_by("depth", "path")
+    )
+    nodes = {}
+    for position in rows:
+        node = public_node(position)
+        node.update(row=position.depth - root.depth, has_children=position.child_count > 0, left=None, right=None)
+        nodes[position.path] = node
+        if position.pk != root.pk:
+            parent = nodes[position.path[:-1]]
+            parent["left" if position.side == "L" else "right"] = node
+
+    breadcrumb_paths = [root.path[:length] for length in range(len(viewer_path), len(root.path) + 1)]
+    breadcrumb = [
+        {"member_id": item.member.member_id, "name": display_name(item.member.full_name)}
+        for item in BinaryPosition.objects.select_related("member").filter(path__in=breadcrumb_paths).order_by("depth")
+    ]
+    return {"root": nodes[root.path], "depth": depth, "breadcrumb": breadcrumb, "counts": team_counts(root_member)}
+
+
+def placement_descendants(member, *, max_row: int | None = None, side: str = ""):
+    """Flat, pageable queryset for the accessible table view."""
+    position = BinaryPosition.objects.filter(member=member).first()
+    if position is None:
+        return BinaryPosition.objects.none()
+    queryset = BinaryPosition.objects.select_related("member", "parent").filter(
+        path__startswith=position.path + side, depth__gt=position.depth
+    )
+    if max_row:
+        queryset = queryset.filter(depth__lte=position.depth + max_row)
+    return queryset.order_by("depth", "path")
+
+
+def sponsor_team(member, *, level: int | None = None):
+    """Direct and indirect referrals, annotated through ``depth``."""
+    node = SponsorNode.objects.filter(member=member).first()
+    if node is None:
+        return SponsorNode.objects.none()
+    queryset = SponsorNode.objects.select_related("member", "sponsor").filter(
+        path__startswith=node.path, depth__gt=node.depth
+    )
+    if level:
+        queryset = queryset.filter(depth=node.depth + level)
+    return queryset.order_by("depth", "member_id")
+
+
+def sponsor_level_counts(member, levels: int = 10) -> list[dict]:
+    node = SponsorNode.objects.filter(member=member).first()
+    if node is None:
+        return []
+    rows = (
+        SponsorNode.objects.filter(path__startswith=node.path, depth__gt=node.depth, depth__lte=node.depth + levels)
+        .values("depth")
+        .annotate(total=Count("id"), activated=Count("id", filter=Q(member__activated_at__isnull=False)))
+        .order_by("depth")
+    )
+    return [{"level": r["depth"] - node.depth, "total": r["total"], "activated": r["activated"]} for r in rows]

@@ -1,0 +1,23 @@
+[Unit]
+Description=Dora LLM scheduler (Celery beat). Run exactly one instance.
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+User=dora
+Group=www-data
+WorkingDirectory=/srv/dora/app
+EnvironmentFile=/etc/dora/dora.env
+Environment=DJANGO_SETTINGS_MODULE=config.settings.prod
+StateDirectory=dora
+UMask=0007
+ExecStart=/srv/dora/venv/bin/celery -A config beat --loglevel=INFO --schedule=/var/lib/dora/celerybeat-schedule
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

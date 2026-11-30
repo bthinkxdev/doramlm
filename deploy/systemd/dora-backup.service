@@ -1,0 +1,15 @@
+[Unit]
+Description=Dora LLM backup of the database and uploaded files
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=dora
+Group=www-data
+WorkingDirectory=/srv/dora/app
+EnvironmentFile=/etc/dora/dora.env
+Environment=BACKUP_DIR=/var/backups/dora
+Environment=MEDIA_DIR=/srv/dora/data/media
+Environment=PRIVATE_MEDIA_DIR=/srv/dora/data/private_media
+UMask=0077
+ExecStart=/usr/bin/env bash deploy/scripts/backup.sh

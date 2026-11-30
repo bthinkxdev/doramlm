@@ -1,0 +1,361 @@
+"""Member lifecycle: registration, activation, status, verification and KYC."""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.validators import UnicodeUsernameValidator
+from django.core import signing
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from audit import services as audit
+from core.crypto import encrypt
+from core.db import next_sequence_value
+from core.exceptions import BusinessError
+from core.services import get_site_settings
+from core.uploads import save_private
+from core.validators import MOBILE_ERROR, normalize_indian_mobile
+from events.services import publish
+from ledger import services as ledger
+from members.models import KycStatus, KycSubmission, Member, MemberStatus, MemberStatusHistory
+from network import services as network
+from tokens import services as tokens
+
+User = get_user_model()
+EMAIL_VERIFY_SALT = "members.verify-email"
+_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+@dataclass(frozen=True)
+class Registration:
+    full_name: str
+    email: str
+    mobile: str
+    sponsor_code: str
+    accept_agreement: bool
+    username: str = ""
+    password: str = ""
+    preference: str = network.Preference.AUTO
+    parent_code: str = ""
+    side: str = ""
+
+
+def next_member_id() -> str:
+    """Prefix from Settings plus a number that is never reused, so a prefix change cannot collide."""
+    prefix = get_site_settings().member_id_prefix
+    return f"{prefix}{next_sequence_value('members_member_id_seq'):07d}"
+
+
+def _new_referral_code() -> str:
+    for _ in range(10):
+        code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(8))
+        if not Member.objects.filter(referral_code=code).exists():
+            return code
+    raise BusinessError("Could not generate a referral code. Please try again.")
+
+
+def find_by_code(code: str) -> Member | None:
+    """Look a member up by referral code or member id."""
+    code = (code or "").strip().upper()
+    if not code:
+        return None
+    return (
+        Member.objects.filter(referral_code=code).first()
+        or Member.objects.filter(member_id=code).first()
+    )
+
+
+def _validate_identity(data: Registration, existing_user) -> tuple[str, str, dict]:
+    errors: dict[str, str] = {}
+    email = data.email.strip().lower()
+    try:
+        validate_email(email)
+    except ValidationError:
+        errors["email"] = "Enter a valid email address."
+    mobile = normalize_indian_mobile(data.mobile)
+    if not mobile:
+        errors["mobile"] = MOBILE_ERROR
+    if len(data.full_name.strip()) < 2:
+        errors["full_name"] = "Enter your full name."
+    if not data.accept_agreement:
+        errors["accept_agreement"] = "You must accept the member agreement."
+    if "email" not in errors and Member.objects.filter(email__iexact=email).exists():
+        errors["email"] = "A member with this email already exists."
+    if mobile and Member.objects.filter(mobile=mobile).exists():
+        errors["mobile"] = "A member with this mobile number already exists."
+    if existing_user is None:
+        username = data.username.strip()
+        try:
+            UnicodeUsernameValidator()(username)
+        except ValidationError:
+            errors["username"] = "Use letters, numbers and @ . + - _ only."
+        if len(username) < 4:
+            errors["username"] = "Choose a username of at least 4 characters."
+        elif User.objects.filter(username__iexact=username).exists():
+            errors["username"] = "That username is taken."
+        if "email" not in errors and User.objects.filter(email__iexact=email).exists():
+            errors["email"] = "An account with this email exists. Sign in, then join from your account."
+        try:
+            validate_password(data.password, User(username=username, email=email, first_name=data.full_name))
+        except ValidationError as exc:
+            errors["password"] = " ".join(exc.messages)
+    return email, mobile, errors
+
+
+class RegistrationError(BusinessError):
+    code = "registration_invalid"
+
+    def __init__(self, errors: dict[str, str]):
+        super().__init__(" ".join(errors.values()))
+        self.errors = errors
+
+
+@transaction.atomic
+def register_member(
+    data: Registration,
+    *,
+    existing_user=None,
+    registered_by: Member | None = None,
+    actor=None,
+    request=None,
+) -> Member:
+    """
+    Create account, member, sponsor link, binary placement and both wallets, or nothing.
+
+    ``existing_user`` upgrades a signed-in retail customer; their email is then the account's.
+    """
+    if existing_user is not None:
+        if existing_user.is_staff or existing_user.is_superuser:
+            raise BusinessError("Staff accounts cannot join the network.", code="staff_account")
+        if Member.objects.filter(user=existing_user).exists():
+            raise BusinessError("This account is already a member.", code="already_member")
+    email, mobile, errors = _validate_identity(data, existing_user)
+    sponsor = find_by_code(data.sponsor_code)
+    if sponsor is None or sponsor.status != MemberStatus.ACTIVE:
+        errors["sponsor_code"] = "Enter the referral code of an active member."
+    if errors:
+        raise RegistrationError(errors)
+
+    from compensation.selectors import active_version
+
+    version = active_version()
+    try:
+        user = existing_user
+        if user is None:
+            first, _, last = data.full_name.strip().partition(" ")
+            user = User.objects.create_user(
+                username=data.username.strip(),
+                email=email,
+                password=data.password,
+                first_name=first[:150],
+                last_name=last[:150],
+            )
+        member = Member.objects.create(
+            user=user,
+            member_id=next_member_id(),
+            referral_code=_new_referral_code(),
+            full_name=data.full_name.strip(),
+            email=email,
+            mobile=mobile,
+            registered_by=registered_by,
+            plan_version_at_registration=version,
+            agreement_version=settings.MEMBER_AGREEMENT_VERSION,
+            agreement_accepted_at=timezone.now(),
+        )
+    except IntegrityError as exc:
+        raise BusinessError(
+            "Those details were just registered by someone else.", code="duplicate_identity"
+        ) from exc
+
+    network.create_sponsor_link(member, sponsor)
+    if data.parent_code:
+        parent = find_by_code(data.parent_code)
+        if parent is None or not network.is_within_binary_subtree(sponsor, parent):
+            raise RegistrationError({"parent_code": "The placement member must be in the sponsor's binary team."})
+        network.place_member(member, parent, data.side, mode="manual", actor=actor)
+    else:
+        strategy = version.placement_strategy if version else network.Strategy.BALANCED
+        network.auto_place(member, sponsor, preference=data.preference, strategy=strategy, actor=actor)
+
+    ledger.ensure_member_accounts(member)
+    tokens.ensure_account(member)
+    audit.record(
+        action="member.registered",
+        actor=actor,
+        entity=member,
+        after={"member_id": member.member_id, "sponsor": sponsor.member_id},
+        request=request,
+    )
+    publish("member.registered", {"member_id": member.pk}, dedupe_key=f"registered:{member.pk}")
+    return member
+
+
+@transaction.atomic
+def bootstrap_root(*, user, full_name: str, mobile: str) -> Member:
+    """Create the single root member for the Super Admin."""
+    if Member.objects.filter(is_root=True).exists():
+        raise BusinessError("The root member already exists.", code="root_exists")
+    if not user.is_superuser:
+        raise BusinessError("The root member must be the Super Admin.", code="not_superuser")
+    normalized = normalize_indian_mobile(mobile)
+    if not normalized:
+        raise BusinessError(MOBILE_ERROR)
+    member = Member.objects.create(
+        user=user,
+        member_id=next_member_id(),
+        referral_code=_new_referral_code(),
+        full_name=full_name,
+        email=(user.email or f"{user.username}@invalid.local").lower(),
+        mobile=normalized,
+        is_root=True,
+        activated_at=timezone.now(),
+        email_verified_at=timezone.now(),
+        agreement_version=settings.MEMBER_AGREEMENT_VERSION,
+        agreement_accepted_at=timezone.now(),
+    )
+    network.create_root(member, actor=user)
+    ledger.ensure_member_accounts(member)
+    tokens.ensure_account(member)
+    audit.record(action="member.root_created", actor=user, entity=member)
+    return member
+
+
+def _history(member, field: str, old, new, reason: str, actor) -> None:
+    MemberStatusHistory.objects.create(
+        member=member, field=field, from_value=str(old or ""), to_value=str(new or ""), reason=reason, changed_by=actor
+    )
+
+
+@transaction.atomic
+def activate(member: Member, *, reason: str, actor=None, request=None) -> Member:
+    """Mark a member activated. Safe to call repeatedly."""
+    locked = Member.objects.select_for_update().get(pk=member.pk)
+    if locked.activated_at:
+        return locked
+    locked.activated_at = timezone.now()
+    locked.save(update_fields=["activated_at", "updated_at"])
+    _history(locked, "activation", "", "activated", reason, actor)
+    audit.record(action="member.activated", actor=actor, entity=locked, reason=reason, request=request)
+    publish("member.eligibility_changed", {"member_id": locked.pk}, dedupe_key=f"activated:{locked.pk}")
+    return locked
+
+
+@transaction.atomic
+def set_status(member: Member, status: str, *, reason: str, actor, request=None) -> Member:
+    if status not in MemberStatus.values:
+        raise BusinessError("Unknown status.")
+    if not reason.strip():
+        raise BusinessError("A reason is required.", code="reason_required")
+    locked = Member.objects.select_for_update().get(pk=member.pk)
+    if locked.status == status:
+        return locked
+    if locked.is_root:
+        raise BusinessError("The root member's status cannot be changed.")
+    if locked.status == MemberStatus.TERMINATED:
+        raise BusinessError("A terminated membership cannot be reopened.")
+    old = locked.status
+    locked.status = status
+    locked.save(update_fields=["status", "updated_at"])
+    _history(locked, "status", old, status, reason, actor)
+    audit.record(
+        action="member.status_changed",
+        actor=actor,
+        entity=locked,
+        before={"status": old},
+        after={"status": status},
+        reason=reason,
+        request=request,
+    )
+    publish(
+        "member.eligibility_changed",
+        {"member_id": locked.pk},
+        dedupe_key=f"status:{locked.pk}:{status}:{timezone.now().timestamp()}",
+    )
+    return locked
+
+
+def email_verification_token(member: Member) -> str:
+    return signing.dumps({"m": member.pk, "e": member.email}, salt=EMAIL_VERIFY_SALT)
+
+
+@transaction.atomic
+def verify_email(token: str) -> Member:
+    try:
+        data = signing.loads(token, salt=EMAIL_VERIFY_SALT, max_age=60 * 60 * 48)
+    except signing.BadSignature as exc:
+        raise BusinessError("This verification link is invalid or has expired.") from exc
+    member = Member.objects.select_for_update().filter(pk=data["m"], email=data["e"]).first()
+    if member is None:
+        raise BusinessError("This verification link is no longer valid.")
+    if not member.email_verified_at:
+        member.email_verified_at = timezone.now()
+        member.save(update_fields=["email_verified_at", "updated_at"])
+        _history(member, "email", "", "verified", "Email link confirmed", member.user)
+    return member
+
+
+@transaction.atomic
+def submit_kyc(member: Member, *, document_type: str, number: str, document, request=None) -> KycSubmission:
+    locked = Member.objects.select_for_update().get(pk=member.pk)
+    if locked.kyc_status == KycStatus.VERIFIED:
+        raise BusinessError("Your identity is already verified.")
+    if locked.kyc_status == KycStatus.PENDING:
+        raise BusinessError("Your documents are already under review.")
+    cleaned = "".join(number.split()).upper()
+    if not 6 <= len(cleaned) <= 20 or not cleaned.replace("X", "").replace("-", "").isalnum():
+        raise BusinessError("Enter a valid document number.")
+    if document_type == "aadhaar":
+        # Only the last four digits are kept: storing full Aadhaar numbers is restricted by law.
+        cleaned = "XXXXXXXX" + cleaned[-4:]
+    try:
+        path = save_private(document, "kyc")
+    except ValidationError as exc:
+        raise BusinessError(" ".join(exc.messages), code="invalid_document") from exc
+    submission = KycSubmission(
+        member=locked, document_type=document_type, number_encrypted=encrypt(cleaned), number_last4=cleaned[-4:]
+    )
+    submission.document.name = path
+    submission.full_clean(exclude=["document"])
+    submission.save()
+    locked.kyc_status = KycStatus.PENDING
+    locked.save(update_fields=["kyc_status", "updated_at"])
+    _history(locked, "kyc", "", KycStatus.PENDING, "Documents submitted", locked.user)
+    audit.record(action="kyc.submitted", actor=locked.user, entity=submission, request=request)
+    return submission
+
+
+@transaction.atomic
+def review_kyc(submission: KycSubmission, *, approve: bool, actor, reason: str = "", request=None) -> KycSubmission:
+    locked = KycSubmission.objects.select_for_update().get(pk=submission.pk)
+    if locked.status != KycStatus.PENDING:
+        raise BusinessError("This submission has already been reviewed.", code="already_reviewed")
+    if locked.member.user_id == actor.pk:
+        raise BusinessError("You cannot review your own documents.")
+    if not approve and not reason.strip():
+        raise BusinessError("Give the member a reason for rejection.", code="reason_required")
+    locked.status = KycStatus.VERIFIED if approve else KycStatus.REJECTED
+    locked.reviewed_by = actor
+    locked.reviewed_at = timezone.now()
+    locked.rejection_reason = "" if approve else reason.strip()
+    locked.save(update_fields=["status", "reviewed_by", "reviewed_at", "rejection_reason", "updated_at"])
+    member = Member.objects.select_for_update().get(pk=locked.member_id)
+    old = member.kyc_status
+    member.kyc_status = locked.status
+    member.save(update_fields=["kyc_status", "updated_at"])
+    _history(member, "kyc", old, member.kyc_status, reason, actor)
+    audit.record(
+        action="kyc.approved" if approve else "kyc.rejected",
+        actor=actor,
+        entity=locked,
+        reason=reason,
+        request=request,
+    )
+    publish("member.eligibility_changed", {"member_id": member.pk}, dedupe_key=f"kyc:{locked.pk}:{locked.status}")
+    return locked

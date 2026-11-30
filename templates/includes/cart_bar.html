@@ -1,0 +1,10 @@
+{% load i18n static %}
+{% static 'store/icons.svg' as icons %}
+{# Floating summary of the cart; store.js shows it when the cart has something in it. #}
+<div class="qc-cartbar" data-qc-cartbar data-one="{% trans 'item' %}" data-many="{% trans 'items' %}" hidden>
+  <button type="button" class="qc-cartbar__button" data-bs-toggle="offcanvas" data-bs-target="#cartOffcanvas">
+    <span class="qc-cartbar__icon"><svg aria-hidden="true"><use href="{{ icons }}#cart"></use></svg></span>
+    <span class="qc-cartbar__summary"><strong data-qc-cartbar-total></strong><small data-qc-cartbar-count></small></span>
+    <span class="qc-cartbar__cta">{% trans "View cart" %}<svg aria-hidden="true"><use href="{{ icons }}#chevron"></use></svg></span>
+  </button>
+</div>

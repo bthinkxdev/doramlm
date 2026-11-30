@@ -1,0 +1,8 @@
+{# One swipeable row for each category, with the rest behind "See all". #}
+<div id="explore-categories-section">
+  {% for section in section_context.category_sections %}
+    {% if section.products %}
+      {% include "catalog/partials/product_rail.html" with rail_title=section.category.name category=section.category products=section.products|slice:":12" %}
+    {% endif %}
+  {% endfor %}
+</div>

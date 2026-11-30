@@ -1,0 +1,17 @@
+{% load i18n %}
+{# The ADD button that turns into a quantity stepper. static/store/store.js keeps it in step with the cart. #}
+{% with options=product.card_variants %}
+<div class="qc-add{% if size %} qc-add--{{ size }}{% endif %}" data-qc-control data-product-id="{{ product.pk }}" data-name="{{ product.name }}"
+  {% if variant_id %}data-variant-id="{{ variant_id }}"{% elif options|length == 1 %}data-variant-id="{{ options.0.pk }}"{% endif %}
+  {% if not variant_id and options|length > 1 %}data-variants="{{ product.quick_view_variants_json }}"{% endif %}>
+  <button type="button" class="qc-add__btn" data-qc-add {% if not product.any_in_stock %}disabled{% endif %}
+    aria-label="{% blocktrans with name=product.name %}Add {{ name }} to cart{% endblocktrans %}">
+    {% if product.any_in_stock %}{% trans "ADD" %}{% else %}{% trans "Sold out" %}{% endif %}
+  </button>
+  <div class="qc-add__stepper" hidden>
+    <button type="button" data-qc-step="-1" aria-label="{% trans 'Remove one' %}">&minus;</button>
+    <output data-qc-qty aria-live="polite">0</output>
+    <button type="button" data-qc-step="1" aria-label="{% trans 'Add one' %}">&plus;</button>
+  </div>
+</div>
+{% endwith %}

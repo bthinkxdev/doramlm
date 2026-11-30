@@ -1,0 +1,34 @@
+{% extends "portal/base.html" %}
+{% load money %}
+
+{% block title %}Withdrawals{% endblock %}
+
+{% block content %}
+<div class="page-title"><h1>Withdrawals</h1><a class="btn btn-primary" href="{% url 'portal:wallet' %}">New request</a></div>
+{% for p in page_obj.object_list %}
+<section class="panel">
+  <div class="panel__head">
+    <h2>{{ p.reference }}</h2>
+    <span class="pill {% if p.status == 'paid' %}pill--ok{% elif p.status == 'rejected' or p.status == 'cancelled' %}pill--bad{% else %}pill--wait{% endif %}">{{ p.get_status_display }}</span>
+  </div>
+  <dl class="definition">
+    <dt>Amount</dt><dd>{{ p.amount_paise|inr }}</dd>
+    <dt>Charges and tax</dt><dd>{{ p.fee_paise|inr }} + {{ p.tax_paise|inr }}</dd>
+    <dt>To receive</dt><dd><strong>{{ p.net_paise|inr }}</strong></dd>
+    <dt>Account</dt><dd>{{ p.bank_name }} ····{{ p.account_last4 }}</dd>
+    <dt>Requested</dt><dd>{{ p.created_at|date:"d M Y, H:i" }}</dd>
+    {% if p.status_note %}<dt>Note</dt><dd>{{ p.status_note }}</dd>{% endif %}
+    {% if p.settlement %}<dt>Bank reference</dt><dd>{{ p.settlement.utr }} ({{ p.settlement.get_method_display }}, {{ p.settlement.settled_on|date:"d M Y" }})</dd>{% endif %}
+  </dl>
+  <details class="mt-2"><summary>History</summary>
+    <ul class="mt-2 mb-0">{% for e in p.events.all %}{% if not e.internal %}<li>{{ e.created_at|date:"d M Y, H:i" }}: {{ e.to_status|cut:"_"|capfirst }}</li>{% endif %}{% endfor %}</ul>
+  </details>
+  {% if p.status == 'requested' %}
+  <form class="mt-2" data-api="{% url 'api:payout-cancel' p.pk %}" data-question="Cancel this withdrawal and return the money to your wallet?">
+    <button class="btn btn-outline-danger" type="submit">Cancel request</button>
+  </form>
+  {% endif %}
+</section>
+{% empty %}<div class="empty">You have not requested a withdrawal yet.</div>{% endfor %}
+{% include "portal/pager.html" %}
+{% endblock %}

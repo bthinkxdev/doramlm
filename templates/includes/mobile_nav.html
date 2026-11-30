@@ -1,0 +1,32 @@
+{% load i18n static %}
+{% static 'store/icons.svg' as icons %}
+{% with page=request.resolver_match %}
+<nav class="qc-tabbar d-lg-none" aria-label="{% trans 'Mobile navigation' %}">
+  <a href="{% url 'cms:homepage' %}" {% if page.url_name == 'homepage' %}aria-current="page"{% endif %}>
+    <svg aria-hidden="true"><use href="{{ icons }}#home"></use></svg><span>{% trans "Home" %}</span>
+  </a>
+  <button type="button" data-bs-toggle="offcanvas" data-bs-target="#qc-categories" aria-controls="qc-categories"
+    {% if page.app_name == 'catalog' %}aria-current="page"{% endif %}>
+    <svg aria-hidden="true"><use href="{{ icons }}#grid"></use></svg><span>{% trans "Categories" %}</span>
+  </button>
+  <a href="{% url 'orders:list' %}" {% if page.app_name == 'orders' %}aria-current="page"{% endif %}>
+    <svg aria-hidden="true"><use href="{{ icons }}#orders"></use></svg><span>{% trans "Orders" %}</span>
+  </a>
+  <a href="{% url 'accounts:wishlist' %}" id="jm-mnav-wishlist" {% if page.url_name == 'wishlist' %}aria-current="page"{% endif %}>
+    <svg aria-hidden="true"><use href="{{ icons }}#heart" fill="none"></use></svg><span>{% trans "Wishlist" %}</span>
+    <span id="wishlist-count-mnav" class="qc-action__badge" hx-get="{% url 'cart:wishlist-count' %}"
+      hx-trigger="load, wishlistUpdated from:body, pageshow from:window" hx-swap="innerHTML" aria-live="polite">
+      {% include "cart/partials/wishlist_count_badge.html" with count=wishlist_count %}
+    </span>
+  </a>
+  {% if user.is_authenticated %}
+  <a href="{% url 'home' %}">
+    <svg aria-hidden="true"><use href="{{ icons }}#dashboard"></use></svg><span>{% trans "Dashboard" %}</span>
+  </a>
+  {% else %}
+  <a href="{% url 'accounts:login-email-otp' %}">
+    <svg aria-hidden="true"><use href="{{ icons }}#user"></use></svg><span>{% trans "Account" %}</span>
+  </a>
+  {% endif %}
+</nav>
+{% endwith %}

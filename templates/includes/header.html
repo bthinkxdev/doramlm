@@ -1,0 +1,128 @@
+{% load i18n static %}
+{% static 'store/icons.svg' as icons %}
+{% with page=request.resolver_match %}
+<header class="qc-header sticky-top">
+  <div class="container qc-header__row">
+    <a class="qc-brand" href="{% url 'cms:homepage' %}" aria-label="{{ brand_name }}">
+      <img src="{{ brand_logo }}" alt="" width="36" height="36">
+      <span>{{ brand_name }}</span>
+    </a>
+
+    <button type="button" class="qc-location" data-bs-toggle="modal" data-bs-target="#qc-pin">
+      <svg aria-hidden="true"><use href="{{ icons }}#pin"></use></svg>
+      <span>
+        <small>{% trans "Deliver to" %}</small>
+        <strong data-qc-location>{% trans "Set your PIN code" %}</strong>
+      </span>
+    </button>
+
+    <form class="qc-search d-none d-lg-block" action="{% url 'catalog:plp' %}" method="get" role="search" data-require="#site-search-input">
+      <svg aria-hidden="true"><use href="{{ icons }}#search"></use></svg>
+      <input type="search" id="site-search-input" name="q" value="{{ request.GET.q }}"
+        placeholder="{% trans 'Search for products' %}" data-qc-search-hints="{% for cat in category_tree %}{{ cat.name }}{% if not forloop.last %}|{% endif %}{% endfor %}"
+        hx-get="{% url 'catalog:search-suggest' %}" hx-trigger="keyup changed delay:300ms, search"
+        hx-target="#search-suggestions" hx-indicator="#search-suggestions-indicator" hx-swap="innerHTML"
+        autocomplete="off" spellcheck="false" role="combobox" aria-controls="search-suggestions"
+        aria-expanded="false" aria-autocomplete="list" aria-label="{% trans 'Search' %}">
+      <div class="search-suggestions-dropdown" id="search-suggestions-dropdown">
+        <div id="search-suggestions-indicator" class="search-suggestions-loading htmx-indicator" aria-live="polite">
+          <span class="search-suggestions-spinner" aria-hidden="true"></span>
+          <span class="search-suggestions-loading__text">{% trans "Searching..." %}</span>
+        </div>
+        <div id="search-suggestions" class="search-suggestions-body" role="listbox"></div>
+      </div>
+    </form>
+
+    <nav class="qc-actions" aria-label="{% trans 'Account and cart' %}">
+      {% if user.is_authenticated %}
+      <a class="qc-action d-none d-lg-flex" href="{% url 'home' %}">
+        <svg aria-hidden="true"><use href="{{ icons }}#dashboard"></use></svg><span>{% trans "Dashboard" %}</span>
+      </a>
+      <div class="dropdown d-none d-lg-block">
+        <button class="qc-action" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <svg aria-hidden="true"><use href="{{ icons }}#user"></use></svg><span>{% trans "Account" %}</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item" href="{% url 'accounts:dashboard' %}">{% trans "My Account" %}</a></li>
+          <li><a class="dropdown-item" href="{% url 'orders:list' %}">{% trans "My Orders" %}</a></li>
+          <li><form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="dropdown-item">{% trans "Logout" %}</button></form></li>
+        </ul>
+      </div>
+      {% else %}
+      <a class="qc-action d-none d-lg-flex" href="{% url 'accounts:login-email-otp' %}?next={{ request.get_full_path|urlencode }}">
+        <svg aria-hidden="true"><use href="{{ icons }}#user"></use></svg><span>{% trans "Sign in" %}</span>
+      </a>
+      {% endif %}
+
+      <a class="qc-action d-none d-lg-flex" id="jm-header-wishlist" href="{% url 'accounts:wishlist' %}">
+        <svg aria-hidden="true"><use href="{{ icons }}#heart" fill="none"></use></svg><span>{% trans "Wishlist" %}</span>
+        <span id="wishlist-count-badge" class="qc-action__badge" hx-get="{% url 'cart:wishlist-count' %}"
+          hx-trigger="load, wishlistUpdated from:body, pageshow from:window" hx-swap="innerHTML" aria-live="polite">
+          {% include "cart/partials/wishlist_count_badge.html" with count=wishlist_count %}
+        </span>
+      </a>
+
+      <button class="qc-cartbtn" type="button" data-bs-toggle="offcanvas" data-bs-target="#cartOffcanvas">
+        <svg aria-hidden="true"><use href="{{ icons }}#cart"></use></svg>
+        <span class="qc-cartbtn__text" data-qc-cart-text data-empty="{% trans 'My cart' %}">{% trans "My cart" %}</span>
+        <span class="qc-cartbtn__count" data-qc-cart-count {% if not cart_count %}hidden{% endif %}>{{ cart_count }}</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="container qc-header__mobile-search d-lg-none">
+    <button type="button" class="qc-searchbar" id="mobile-search-open" aria-controls="mobile-search-overlay" aria-expanded="false">
+      <svg aria-hidden="true"><use href="{{ icons }}#search"></use></svg>
+      <span>{% trans "Search for products" %}</span>
+    </button>
+  </div>
+</header>
+{# Scrolls away with the page. Not on the cart and checkout, which keep to one task; the listing page has its own category rail. #}
+{% if page.app_name != 'checkout' and page.app_name != 'cart' and page.url_name != 'plp' and page.url_name != 'plp-category' %}
+{% include "includes/category_strip.html" %}
+{% endif %}
+{% endwith %}
+
+{% if site_settings.whatsapp_digits %}
+<a class="jm-wa-float"
+  href="https://wa.me/{{ site_settings.whatsapp_digits }}?text={{ 'Hello, I have an enquiry.'|urlencode }}"
+  target="_blank" rel="noopener noreferrer" aria-label="{% trans 'WhatsApp enquiry' %}">
+  <span class="jm-wa-float__pulse" aria-hidden="true"></span>
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path fill="currentColor"
+      d="M20.52 3.48A11.86 11.86 0 0 0 12.04 0C5.5 0 .16 5.34.16 11.88c0 2.1.55 4.14 1.6 5.95L0 24l6.35-1.66a11.86 11.86 0 0 0 5.69 1.45h.01c6.54 0 11.88-5.34 11.88-11.88 0-3.17-1.24-6.16-3.41-8.43zM12.05 21.1h-.01a9.2 9.2 0 0 1-4.69-1.28l-.34-.2-3.77.99 1.01-3.67-.22-.38a9.2 9.2 0 0 1-1.41-4.9c0-5.08 4.14-9.22 9.23-9.22 2.46 0 4.78.96 6.52 2.7a9.16 9.16 0 0 1 2.7 6.53c0 5.09-4.14 9.23-9.22 9.23zm5.06-6.91c-.28-.14-1.64-.81-1.9-.9-.25-.1-.44-.14-.62.14-.19.28-.72.9-.88 1.08-.16.19-.33.21-.61.07-.28-.14-1.18-.43-2.25-1.39-.83-.74-1.39-1.65-1.55-1.93-.16-.28-.02-.43.12-.57.13-.13.28-.33.42-.5.14-.16.19-.28.28-.47.1-.19.05-.35-.02-.5-.07-.14-.62-1.49-.85-2.04-.22-.53-.45-.46-.62-.47h-.53c-.19 0-.5.07-.76.35-.26.28-1 1-1 2.43s1.02 2.82 1.16 3.01c.14.19 2.01 3.07 4.87 4.31.68.29 1.21.47 1.62.6.68.21 1.3.18 1.79.11.55-.08 1.64-.67 1.87-1.32.23-.65.23-1.2.16-1.32-.07-.11-.25-.18-.53-.32z" />
+  </svg>
+</a>
+{% endif %}
+
+<div class="mobile-search d-lg-none" id="mobile-search-overlay" aria-hidden="true">
+  <div class="mobile-search__backdrop" data-search-dismiss></div>
+  <div class="mobile-search__sheet" role="dialog" aria-modal="true" aria-label="{% trans 'Search' %}">
+    <div class="mobile-search__bar">
+      <span class="mobile-search__field">
+        <svg class="mobile-search__icon" aria-hidden="true"><use href="{{ icons }}#search"></use></svg>
+        <input type="search" id="mobile-search-input" name="q" class="mobile-search__input"
+          placeholder="{% trans 'Search for products' %}" hx-get="{% url 'catalog:search-suggest' %}"
+          hx-trigger="keyup changed delay:250ms, search" hx-target="#mobile-search-results" hx-swap="innerHTML"
+          autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="{% trans 'Search' %}"
+          aria-controls="mobile-search-results">
+        <button type="button" class="mobile-search__clear" id="mobile-search-clear" aria-label="{% trans 'Clear' %}" hidden>
+          <svg width="18" height="18" aria-hidden="true"><use href="{{ icons }}#close"></use></svg>
+        </button>
+      </span>
+      <button type="button" class="mobile-search__cancel" data-search-dismiss>{% trans "Cancel" %}</button>
+    </div>
+    <div class="mobile-search__results" id="mobile-search-results" role="listbox" aria-label="{% trans 'Search results' %}"></div>
+  </div>
+</div>
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="cartOffcanvas" aria-labelledby="cartOffcanvasLabel">
+  <div class="offcanvas-header">
+    <h5 class="offcanvas-title" id="cartOffcanvasLabel">{% trans "Your Cart" %}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{% trans 'Close' %}"></button>
+  </div>
+  <div class="offcanvas-body" id="cart-drawer-body" hx-get="{% url 'cart:drawer' %}"
+    hx-trigger="cartItemAdded from:body, cartUpdated from:body" hx-swap="innerHTML">
+    <p class="text-muted small mb-0">{% trans "Your cart items will appear here." %}</p>
+  </div>
+</div>

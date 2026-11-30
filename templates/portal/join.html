@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Become a member | {{ brand_name }}{% endblock %}
+
+{% block extra_head %}<link href="{% static 'ui/css/portal.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="container py-4 join">
+  <h1>Become a member</h1>
+  <p>Membership is free. There is no joining fee and you do not need to buy anything to register. You can also <a href="{% url 'catalog:plp' %}">shop without joining</a>.</p>
+  <div class="panel">
+    <form data-api="{% url 'api:register' %}" data-success="redirect">
+      <div class="mb-3">
+        <label class="form-label" for="sponsor_code">Sponsor’s referral code</label>
+        <input class="form-control text-uppercase" id="sponsor_code" name="sponsor_code" value="{{ sponsor_code }}" required maxlength="16">
+        {% if sponsor_name %}<div class="form-text">Referred by {{ sponsor_name }}</div>{% endif %}
+      </div>
+      <div class="mb-3"><label class="form-label" for="full_name">Full name (as on your ID)</label><input class="form-control" id="full_name" name="full_name" autocomplete="name" required maxlength="150" value="{{ user.get_full_name|default:'' }}"></div>
+      <div class="mb-3"><label class="form-label" for="mobile">Mobile number</label><input class="form-control" id="mobile" name="mobile" type="tel" autocomplete="tel" required></div>
+      {% if user.is_authenticated %}
+        <p>This membership will be added to your account <strong>{{ user.email|default:user.username }}</strong>.</p>
+      {% else %}
+        <div class="mb-3"><label class="form-label" for="email">Email</label><input class="form-control" id="email" name="email" type="email" autocomplete="email" required></div>
+        <div class="mb-3"><label class="form-label" for="username">Username</label><input class="form-control" id="username" name="username" autocomplete="username" minlength="4" required></div>
+        <div class="mb-3"><label class="form-label" for="password">Password</label><input class="form-control" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required><div class="form-text">At least 10 characters.</div></div>
+      {% endif %}
+      <div class="mb-3">
+        <label class="form-label" for="preference">Preferred side in your sponsor’s team</label>
+        <select class="form-select" id="preference" name="preference"><option value="auto">No preference</option><option value="left">Left</option><option value="right">Right</option></select>
+      </div>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="accept_agreement" name="accept_agreement" required>
+        <label for="accept_agreement">I accept the member agreement (version {{ agreement_version }}), the <a href="{% url 'core:terms-of-service' %}" target="_blank" rel="noopener">terms</a> and the <a href="{% url 'core:privacy-policy' %}" target="_blank" rel="noopener">privacy policy</a>, and understand that earnings are not guaranteed.</label>
+      </div>
+      <button class="btn btn-primary w-100" type="submit">Create membership</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script type="module" src="{% static 'ui/js/forms.js' %}"></script>{% endblock %}

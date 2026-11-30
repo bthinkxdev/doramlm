@@ -1,0 +1,99 @@
+{% load static i18n storefront_tags %}
+
+{% if not shell_only %}
+
+<!DOCTYPE html>
+
+<html lang="en" dir="ltr">
+
+<head>
+
+  <meta charset="utf-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+  <meta name="theme-color" content="#0b7a34">
+
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="csp-nonce" content="{{ csp_nonce }}">
+  <link rel="manifest" href="{% url 'manifest' %}">
+
+  <title>{% block title %}{{ seo_title|default:brand_name }}{% endblock %}</title>
+
+  {% include "includes/seo_head.html" %}
+
+  <link rel="icon" href="{{ brand_logo }}">
+
+  <link href="{% static 'ui/css/tokens.css' %}" rel="stylesheet">
+  <link href="{% static 'ui/css/components.css' %}" rel="stylesheet">
+  <link href="{% static 'ui/css/utilities.css' %}" rel="stylesheet">
+
+  <link href="{% static 'css/main.css' %}" rel="stylesheet">
+  <link href="{% static 'store/store.css' %}" rel="stylesheet">
+
+  {% include "includes/meta_pixel.html" %}
+
+  {% block extra_head %}{% endblock %}
+
+</head>
+
+<body class="nx-body jm-body">
+
+  <div id="htmx-progress" class="htmx-progress" hidden aria-hidden="true"></div>
+
+{% endif %}
+
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <div id="nx-app-shell">
+
+  {% include "includes/header.html" %}
+
+  <main id="main-content">
+
+    {% block content %}{% endblock %}
+
+  </main>
+
+  {% include "includes/footer.html" %}
+
+  {% if request.resolver_match.app_name != 'checkout' and request.resolver_match.app_name != 'cart' %}
+  {% include "includes/cart_bar.html" %}
+  {% endif %}
+  {% include "includes/store_dialogs.html" %}
+  {% include "includes/mobile_nav.html" %}
+
+  </div>
+
+{% if not shell_only %}
+
+  <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/widgets.js' %}"></script>
+  <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/actions.js' %}"></script>
+
+  <script nonce="{{ csp_nonce }}" src="{% static 'store/store.js' %}"></script>
+  <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/partials.js' %}"></script>
+
+  {% if meta_pixel_id %}{% meta_pixel_events %}{% endif %}
+
+  {% block extra_js %}{% endblock %}
+
+  {% if messages %}
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1060">
+    {% for message in messages %}
+    <div class="toast align-items-center text-white bg-{% if 'danger' in message.tags or 'error' in message.tags %}danger{% else %}success{% endif %} border-0 show" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body">
+          {{ message }}
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+</body>
+
+</html>
+
+{% endif %}

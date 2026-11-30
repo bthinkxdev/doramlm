@@ -1,0 +1,11 @@
+{% load i18n static %}
+{% static 'store/icons.svg' as icons %}
+<section class="qc-section" aria-label="{% trans 'Shopping with us' %}">
+  <div class="container">
+    <ul class="qc-trust">
+      <li><svg aria-hidden="true"><use href="{{ icons }}#cash"></use></svg><span><strong>{% trans "Cash on delivery" %}</strong>{% trans "Pay when your order arrives" %}</span></li>
+      <li><svg aria-hidden="true"><use href="{{ icons }}#truck"></use></svg><span><strong>{% trans "Order tracking" %}</strong><a href="{% url 'orders:list' %}">{% trans "Follow your order" %}</a></span></li>
+      <li><svg aria-hidden="true"><use href="{{ icons }}#support"></use></svg><span><strong>{% trans "Need help?" %}</strong><a href="{% url 'core:contact-us' %}">{% trans "Contact us" %}</a></span></li>
+    </ul>
+  </div>
+</section>

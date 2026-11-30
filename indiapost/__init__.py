@@ -1,0 +1,1 @@
+"""India Post integration app."""

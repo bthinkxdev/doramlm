@@ -1,0 +1,24 @@
+{% load i18n %}
+{# Only genuine, approved customer reviews are shown; the section is hidden when there are none. #}
+{% if section_context.reviews %}
+<section class="jm-section jm-reviews">
+  <div class="container">
+    <div class="jm-reviews__intro">
+      <h2 class="section-title">{% if section_context.title %}{{ section_context.title }}{% else %}{% trans "Customer reviews" %}{% endif %}</h2>
+    </div>
+    <div class="jm-reviews__grid">
+      {% for review in section_context.reviews|slice:":6" %}
+      <article class="jm-review-card d-flex flex-column h-100">
+        <div class="jm-review-card__stars mb-3" role="img" aria-label="{% trans 'Rating' %} {{ review.rating }} / 5">{% for i in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</div>
+        <h3 class="jm-review-card__title">{{ review.title }}</h3>
+        <p class="jm-review-card__body flex-grow-1">{{ review.body|truncatewords:28 }}</p>
+        <div class="mt-3 pt-3 border-top">
+          <div class="fw-bold small">{{ review.customer }}</div>
+          {% if review.product %}<div class="text-muted small">{{ review.product.name }}</div>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}

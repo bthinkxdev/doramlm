@@ -1,0 +1,20 @@
+{% extends "portal/base.html" %}
+
+{% block title %}{{ ticket.number }}{% endblock %}
+
+{% block content %}
+<div class="page-title"><div><p class="eyebrow">{{ ticket.number }} · {{ ticket.get_category_display }}</p><h1>{{ ticket.subject }}</h1></div><span class="pill {% if ticket.status == 'resolved' %}pill--ok{% else %}pill--wait{% endif %}">{{ ticket.get_status_display }}</span></div>
+{% for m in thread %}
+<article class="panel">
+  <p class="eyebrow">{% if m.from_staff %}{{ brand_name }} support{% else %}You{% endif %} · {{ m.created_at|date:"d M Y, H:i" }}</p>
+  <p class="mb-0">{{ m.body|linebreaksbr }}</p>
+</article>
+{% endfor %}
+<section class="panel">
+  <form data-api="{% url 'api:ticket-reply' ticket.pk %}">
+    <label class="form-label" for="body">Reply</label>
+    <textarea class="form-control mb-3" id="body" name="body" maxlength="4000" required></textarea>
+    <button class="btn btn-primary" type="submit">Send reply</button>
+  </form>
+</section>
+{% endblock %}

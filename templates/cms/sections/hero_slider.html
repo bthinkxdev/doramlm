@@ -1,0 +1,33 @@
+{% load i18n %}
+{% if section_context.slides %}
+<section class="qc-section" aria-label="{% trans 'Promotions' %}">
+  <div class="container">
+    <div id="heroCarousel" class="qc-banner carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="6500" data-bs-pause="hover">
+      <div class="carousel-inner">
+        {% for slide in section_context.slides %}
+        <div class="carousel-item {% if forloop.first %}active{% endif %}">
+          {% if slide.type == 'video' %}
+          <video class="qc-banner__media" autoplay muted loop playsinline preload="{% if forloop.first %}auto{% else %}metadata{% endif %}" {% if slide.poster %}poster="{{ slide.poster }}"{% endif %}>
+            <source src="{{ slide.src }}">
+          </video>
+          {% else %}
+          <img src="{{ slide.src }}" class="qc-banner__media" alt="{{ slide.title|default:brand_name }}" width="1440" height="540"
+            {% if forloop.first %}fetchpriority="high" loading="eager"{% else %}loading="lazy"{% endif %}>
+          {% endif %}
+          {% if slide.title %}<h2 class="qc-banner__title">{{ slide.title }}</h2>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% if section_context.slides|length > 1 %}
+      <div class="carousel-indicators">
+        {% for slide in section_context.slides %}
+        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="{{ forloop.counter0 }}"
+          {% if forloop.first %}class="active" aria-current="true"{% endif %}
+          aria-label="{% blocktrans with number=forloop.counter %}Slide {{ number }}{% endblocktrans %}"></button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}

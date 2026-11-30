@@ -1,0 +1,12 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Binary tree{% endblock %}
+
+{% block content %}
+<div class="page-title"><h1>Binary tree</h1><a class="btn btn-outline-secondary" href="{% url 'portal:rows' %}">Row progress</a></div>
+{% url 'api:binary-tree' as tree_url %}
+{% include "portal/tree_widget.html" with tree_url=tree_url tree_member=member_record.member_id %}
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{% static 'ui/js/modules/binary-tree.js' %}"></script>{% endblock %}

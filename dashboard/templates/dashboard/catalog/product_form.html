@@ -1,0 +1,585 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}{% if form_mode == "edit" %}Edit{% else %}Add{% endif %} Product{% endblock %}
+{% block page_title %}{% if form_mode == "edit" %}Edit Product{% else %}Add Product{% endif %}{% endblock %}
+{% block breadcrumbs %}<p class="mb-0 text-secondary">{% if form_mode == "edit" %}Update product details, variants and
+  images{% else %}Create a new product for your catalog{% endif %}</p>{% endblock %}
+
+{% block content %}
+<style>
+  [data-formset="variants"] thead { display: none; }
+  [data-formset="variants"] .table-responsive, [data-formset="variants"] .table { overflow: visible; background: transparent; border: none; padding: 0; margin: 0; }
+  
+  /* --- MOBILE RESPONSIVE CARDS FOR OTHER TABLES --- */
+  @media (max-width: 991.98px) {
+    [data-formset="images"] thead,
+    [data-formset="specifications"] thead,
+    [data-formset="documents"] thead { display: none; }
+
+    [data-formset="images"] .table-responsive, [data-formset="images"] .table,
+    [data-formset="specifications"] .table-responsive, [data-formset="specifications"] .table,
+    [data-formset="documents"] .table-responsive, [data-formset="documents"] .table { 
+      overflow: visible; background: transparent; border: none; padding: 0; margin: 0; min-width: 0 !important; 
+    }
+    
+    [data-formset="images"] tbody[data-formset-body] tr,
+    [data-formset="specifications"] tbody[data-formset-body] tr,
+    [data-formset="documents"] tbody[data-formset-body] tr {
+      display: flex; flex-wrap: wrap; background: #fdfdfd; border: 1px solid #e5eae6; border-radius: 12px;
+      padding: 24px 8px 8px 24px; margin-bottom: 24px; position: relative; box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+    
+    [data-formset="images"] tbody[data-formset-body] td,
+    [data-formset="specifications"] tbody[data-formset-body] td,
+    [data-formset="documents"] tbody[data-formset-body] td { 
+      display: block; border: none; padding: 0 16px 16px 0; margin: 0; width: 100%; box-sizing: border-box; 
+    }
+    
+    [data-formset="images"] tbody[data-formset-body] td.d-none,
+    [data-formset="specifications"] tbody[data-formset-body] td.d-none,
+    [data-formset="documents"] tbody[data-formset-body] td.d-none { display: none; }
+    
+    [data-formset="images"] tbody[data-formset-body] td:nth-child(5),
+    [data-formset="images"] tbody[data-formset-body] td:nth-child(6) { width: 50%; }
+    
+    [data-formset="images"] tbody[data-formset-body] td:last-child,
+    [data-formset="specifications"] tbody[data-formset-body] td:last-child,
+    [data-formset="documents"] tbody[data-formset-body] td:last-child { 
+      position: absolute; top: 16px; right: 16px; padding: 0; width: auto; z-index: 5; 
+    }
+    [data-formset="images"] tbody[data-formset-body] td:last-child .btn-icon,
+    [data-formset="specifications"] tbody[data-formset-body] td:last-child .btn-icon,
+    [data-formset="documents"] tbody[data-formset-body] td:last-child .btn-icon {
+      border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+      background: #fff; border: 1px solid #e5eae6; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    [data-formset="images"] tbody[data-formset-body] td:last-child .btn-icon:hover,
+    [data-formset="specifications"] tbody[data-formset-body] td:last-child .btn-icon:hover,
+    [data-formset="documents"] tbody[data-formset-body] td:last-child .btn-icon:hover { 
+      background: #fee2e2; color: #ef4444 !important; border-color: #fca5a5; 
+    }
+
+    [data-formset="images"] tbody[data-formset-body] td::before,
+    [data-formset="specifications"] tbody[data-formset-body] td::before,
+    [data-formset="documents"] tbody[data-formset-body] td::before { 
+      display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; 
+    }
+
+    [data-formset="images"] tbody[data-formset-body] td:nth-child(2)::before { content: "Preview"; }
+    [data-formset="images"] tbody[data-formset-body] td:nth-child(3)::before { content: "Image file"; }
+    [data-formset="images"] tbody[data-formset-body] td:nth-child(4)::before { content: "Alt text"; }
+    [data-formset="images"] tbody[data-formset-body] td:nth-child(5)::before { content: "Order"; }
+    [data-formset="images"] tbody[data-formset-body] td:nth-child(6)::before { content: "Primary"; }
+
+    [data-formset="specifications"] tbody[data-formset-body] td:nth-child(2)::before { content: "Specification Name"; }
+    [data-formset="specifications"] tbody[data-formset-body] td:nth-child(3)::before { content: "Value"; }
+    [data-formset="specifications"] tbody[data-formset-body] td:nth-child(4)::before { content: "Display Order"; }
+
+    [data-formset="documents"] tbody[data-formset-body] td:nth-child(2)::before { content: "Document Title"; }
+    [data-formset="documents"] tbody[data-formset-body] td:nth-child(3)::before { content: "PDF/Document File"; }
+    [data-formset="documents"] tbody[data-formset-body] td:nth-child(4)::before { content: "Display Order"; }
+    [data-formset="documents"] tbody[data-formset-body] td:nth-child(5)::before { content: "View"; }
+    
+    [data-formset="documents"] tbody[data-formset-body] td:nth-child(5) { position: absolute; top: 16px; right: 56px; width: auto; padding: 0; }
+    [data-formset="documents"] tbody[data-formset-body] td:nth-child(5)::before { display: none; }
+    [data-formset="documents"] tbody[data-formset-body] td:nth-child(5) a {
+      border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+      background: #fff; border: 1px solid #e5eae6; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+  }
+  
+  /* transform tr into flex-cards */
+  [data-formset="variants"] tbody[data-formset-body] tr {
+    display: flex;
+    flex-wrap: wrap;
+    background: #fdfdfd;
+    border: 1px solid #e5eae6;
+    border-radius: 12px;
+    padding: 24px 8px 8px 24px;
+    margin-bottom: 24px;
+    position: relative;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  }
+  [data-formset="variants"] tbody[data-formset-body] td {
+    display: block;
+    border: none;
+    padding: 0 16px 16px 0;
+    margin: 0;
+    box-sizing: border-box;
+  }
+  
+  [data-formset="variants"] tbody[data-formset-body] td.d-none { display: none; }
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(2) { width: 50%; } /* Type */
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(3) { width: 50%; } /* Name */
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(4) { width: 33.33%; } /* Base Price */
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(5) { width: 33.33%; } /* MRP */
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(6) { width: 33.33%; } /* Purchase Price */
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(7) { width: 33.33%; } /* SKU */
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(8) { width: 33.33%; } /* Stock */
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(9) { width: 33.33%; } /* Threshold */
+  
+  /* floating remove button */
+  [data-formset="variants"] tbody[data-formset-body] td:last-child {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    padding: 0;
+    width: auto;
+    z-index: 5;
+  }
+  
+  [data-formset="variants"] tbody[data-formset-body] td:last-child .btn-icon {
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    border: 1px solid #e5eae6;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+  }
+  [data-formset="variants"] tbody[data-formset-body] td:last-child .btn-icon:hover {
+    background: #fee2e2;
+    color: #ef4444 !important;
+    border-color: #fca5a5;
+  }
+  
+  /* re-add labels */
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(2)::before { content: "Variant Type"; display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; }
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(3)::before { content: "Variant Name"; display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; }
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(4)::before { content: "Base Price"; display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; }
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(5)::before { content: "MRP"; display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; }
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(6)::before { content: "Purchase Price"; display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; }
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(7)::before { content: "SKU Suffix"; display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; }
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(8)::before { content: "Stock Quantity"; display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; }
+  [data-formset="variants"] tbody[data-formset-body] td:nth-child(9)::before { content: "Low Stock Threshold"; display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #5f6b65; margin-bottom: 6px; }
+</style>
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="row g-3">
+    <div class="col-12 col-xl-8">
+      <div class="card mb-3">
+        <div class="card-header panel-header">
+          <h3 class="panel-title">Product details</h3>
+        </div>
+        <div class="card-body">
+          <div class="row">
+            <div class="col-md-8">{% include "dashboard/partials/_field.html" with field=form.name %}</div>
+            <div class="col-md-4">{% include "dashboard/partials/_field.html" with field=form.pack_size %}</div>
+            <div class="col-md-4">{% include "dashboard/partials/_field.html" with field=form.sku %}</div>
+            <div class="col-md-4">{% include "dashboard/partials/_field.html" with field=form.hsn_code %}</div>
+            <div class="col-md-4">{% include "dashboard/partials/_field.html" with field=form.slug %}</div>
+            <div class="col-md-4">{% include "dashboard/partials/_field.html" with field=form.category %}</div>
+            <div class="col-md-4">{% include "dashboard/partials/_field.html" with field=form.brand %}</div>
+            <div class="col-md-4">{% include "dashboard/partials/_field.html" with field=form.size_chart %}</div>
+            <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.base_price %}</div>
+            <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.mrp %}</div>
+            <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.purchase_price %}</div>
+            <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.color %}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-3" data-formset="variants">
+        <div class="card-header panel-header">
+          <div>
+            <h3 class="panel-title">Variants</h3>
+            <p class="panel-sub">Size or packaging options with their own price &amp; stock</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-primary" data-formset-add><i
+              class="ti ti-plus me-1"></i>Add variant</button>
+        </div>
+        <div class="card-body p-0">
+          {{ variants.management_form }}
+          {% if variants.non_form_errors %}
+          <div class="alert alert-danger mx-3 mt-3 mb-0">{{ variants.non_form_errors|join:", " }}</div>
+          {% endif %}
+          <datalist id="variant-type-list">
+            {% for vtype in existing_variant_types %}
+            <option value="{{ vtype }}">{{ vtype }}</option>
+            {% endfor %}
+          </datalist>
+          <div class="table-responsive">
+            <table class="table repeater align-middle mb-0">
+              <thead>
+                <tr>
+                  <th class="d-none"></th>
+                  <th>Type</th>
+                  <th>Name</th>
+                  <th>Base Price</th>
+                  <th>MRP</th>
+                  <th>Purchase Price</th>
+                  <th>SKU suffix</th>
+                  <th>Stock</th>
+                  <th>Threshold</th>
+                  <th class="text-center">Default</th>
+                  <th class="text-center">Remove</th>
+                </tr>
+              </thead>
+              <tbody data-formset-body>
+                {% for vform in variants %}
+                <tr>
+                  <td class="d-none">
+                    {% for hidden in vform.hidden_fields %}
+                      {{ hidden }}
+                    {% endfor %}
+                  </td>
+                  <td>
+                    {{ vform.variant_type }}
+                    {% if vform.variant_type.errors %}<div class="text-danger small mt-1">{{ vform.variant_type.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ vform.name }}
+                    {% if vform.name.errors %}<div class="text-danger small mt-1">{{ vform.name.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ vform.base_price }}
+                    {% if vform.base_price.errors %}<div class="text-danger small mt-1">{{ vform.base_price.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ vform.mrp }}
+                    {% if vform.mrp.errors %}<div class="text-danger small mt-1">{{ vform.mrp.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ vform.purchase_price }}
+                    {% if vform.purchase_price.errors %}<div class="text-danger small mt-1">{{ vform.purchase_price.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ vform.sku_suffix }}
+                    {% if vform.sku_suffix.errors %}<div class="text-danger small mt-1">{{ vform.sku_suffix.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ vform.stock_quantity }}
+                    {% if vform.stock_quantity.errors %}<div class="text-danger small mt-1">{{ vform.stock_quantity.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ vform.low_stock_threshold }}
+                    {% if vform.low_stock_threshold.errors %}<div class="text-danger small mt-1">{{ vform.low_stock_threshold.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td class="text-center">
+                    {{ vform.is_default }}
+                    {% if vform.is_default.errors %}<div class="text-danger small mt-1">{{ vform.is_default.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td class="text-center">
+                    {% if vform.instance.pk %}
+                    <div class="d-none">{{ vform.DELETE }}</div>
+                    {% endif %}
+                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" data-row-remove title="Remove Variant">
+                      <i class="ti ti-trash"></i>
+                    </button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <template data-formset-empty>
+            <tr>
+              <td class="d-none">
+                {% for hidden in variants.empty_form.hidden_fields %}
+                  {{ hidden }}
+                {% endfor %}
+              </td>
+              <td>{{ variants.empty_form.variant_type }}</td>
+              <td>{{ variants.empty_form.name }}</td>
+              <td>{{ variants.empty_form.base_price }}</td>
+              <td>{{ variants.empty_form.mrp }}</td>
+              <td>{{ variants.empty_form.purchase_price }}</td>
+              <td>{{ variants.empty_form.sku_suffix }}</td>
+              <td>{{ variants.empty_form.stock_quantity }}</td>
+              <td>{{ variants.empty_form.low_stock_threshold }}</td>
+              <td class="text-center">{{ variants.empty_form.is_default }}</td>
+              <td class="text-center"><button type="button" class="btn btn-icon btn-sm btn-light text-danger"
+                  data-row-remove><i class="ti ti-trash"></i></button></td>
+            </tr>
+          </template>
+        </div>
+      </div>
+
+      <div class="card mb-3" data-formset="images">
+        <div class="card-header panel-header">
+          <div>
+            <h3 class="panel-title">Images</h3>
+            <p class="panel-sub">Mark one image as primary for cards and rails</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-primary" data-formset-add><i
+              class="ti ti-plus me-1"></i>Add image</button>
+        </div>
+        <div class="card-body p-0">
+          {{ images.management_form }}
+          {% if images.non_form_errors %}
+          <div class="alert alert-danger mx-3 mt-3 mb-0">{{ images.non_form_errors|join:", " }}</div>
+          {% endif %}
+          <div class="table-responsive">
+            <table class="table repeater align-middle mb-0">
+              <thead>
+                <tr>
+                  <th class="d-none"></th>
+                  <th style="width:80px">Preview</th>
+                  <th>Image file</th>
+                  <th>Alt text</th>
+                  <th>Order</th>
+                  <th class="text-center">Primary</th>
+                  <th class="text-center">Remove</th>
+                </tr>
+              </thead>
+              <tbody data-formset-body>
+                {% for iform in images %}
+                <tr>
+                  <td class="d-none">{{ iform.id }}</td>
+                  <td>
+                    {% if iform.instance.pk and iform.instance.image %}<img src="{{ iform.instance.image.url }}"
+                      class="thumb" data-img-preview alt="">
+                    {% else %}<img src="" class="thumb d-none" data-img-preview alt="">{% endif %}
+                  </td>
+                  <td>
+                    {{ iform.image }}
+                    {% if iform.image.errors %}<div class="text-danger small mt-1">{{ iform.image.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ iform.alt_text }}
+                    {% if iform.alt_text.errors %}<div class="text-danger small mt-1">{{ iform.alt_text.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {{ iform.display_order }}
+                    {% if iform.display_order.errors %}<div class="text-danger small mt-1">{{ iform.display_order.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td class="text-center">
+                    {{ iform.is_primary }}
+                    {% if iform.is_primary.errors %}<div class="text-danger small mt-1">{{ iform.is_primary.errors|join:", " }}</div>{% endif %}
+                  </td>
+                  <td class="text-center">
+                    {% if iform.instance.pk %}
+                    <label class="form-check d-inline-flex m-0" title="Delete on save">{{ iform.DELETE }}</label>
+                    {% else %}
+                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" data-row-remove><i
+                        class="ti ti-trash"></i></button>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <template data-formset-empty>
+            <tr>
+              <td class="d-none">{{ images.empty_form.id }}</td>
+              <td><img src="" class="thumb d-none" data-img-preview alt=""></td>
+              <td>{{ images.empty_form.image }}</td>
+              <td>{{ images.empty_form.alt_text }}</td>
+              <td>{{ images.empty_form.display_order }}</td>
+              <td class="text-center">{{ images.empty_form.is_primary }}</td>
+              <td class="text-center"><button type="button" class="btn btn-icon btn-sm btn-light text-danger"
+                  data-row-remove><i class="ti ti-trash"></i></button></td>
+            </tr>
+          </template>
+        </div>
+      </div>
+
+      <div class="card mb-3" data-formset="specifications">
+        <div class="card-header panel-header">
+          <div>
+            <h3 class="panel-title">Specifications</h3>
+            <p class="panel-sub">Technical details and attributes of the product (e.g. Dimensions, Weight)</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-primary" data-formset-add><i
+              class="ti ti-plus me-1"></i>Add specification</button>
+        </div>
+        <div class="card-body p-0">
+          {{ specifications.management_form }}
+          <div class="table-responsive">
+            <table class="table repeater align-middle mb-0">
+              <thead>
+                <tr>
+                  <th class="d-none"></th>
+                  <th>Specification Name</th>
+                  <th>Value</th>
+                  <th>Display Order</th>
+                  <th class="text-center">Remove</th>
+                </tr>
+              </thead>
+              <tbody data-formset-body>
+                {% for sform in specifications %}
+                <tr>
+                  <td class="d-none">
+                    {{ sform.id }}
+                    {% if sform.instance.pk %}{{ sform.DELETE }}{% endif %}
+                  </td>
+                  <td>
+                    {{ sform.name }}
+                    {% if sform.name.errors %}
+                    <div class="text-danger small mt-1">{{ sform.name.errors|join:", " }}</div>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {{ sform.value }}
+                    {% if sform.value.errors %}
+                    <div class="text-danger small mt-1">{{ sform.value.errors|join:", " }}</div>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {{ sform.display_order }}
+                    {% if sform.display_order.errors %}
+                    <div class="text-danger small mt-1">{{ sform.display_order.errors|join:", " }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="text-center">
+                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" data-row-remove
+                      title="Remove Specification">
+                      <i class="ti ti-trash"></i>
+                    </button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <template data-formset-empty>
+            <tr>
+              <td class="d-none">
+                {{ specifications.empty_form.id }}
+                {{ specifications.empty_form.DELETE }}
+              </td>
+              <td>{{ specifications.empty_form.name }}</td>
+              <td>{{ specifications.empty_form.value }}</td>
+              <td>{{ specifications.empty_form.display_order }}</td>
+              <td class="text-center">
+                <button type="button" class="btn btn-icon btn-sm btn-light text-danger" data-row-remove>
+                  <i class="ti ti-trash"></i>
+                </button>
+              </td>
+            </tr>
+          </template>
+        </div>
+      </div>
+
+
+      <div class="card mb-3">
+        <div class="card-header panel-header">
+          <div>
+            <h3 class="panel-title">Shipping &mdash; package dimensions</h3>
+            <p class="panel-sub">Default packed weight &amp; size used to book the courier for this product.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="row">
+            <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.weight %}</div>
+            <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.length %}</div>
+            <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.width %}</div>
+            <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.height %}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-4">
+      <div class="sticky-sidebar">
+        <div class="card mb-3">
+          <div class="card-body d-grid gap-2">
+            <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>Save Product</button>
+            <a href="{{ cancel_url }}" class="btn btn-light">Cancel</a>
+          </div>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-header panel-header">
+            <h3 class="panel-title">Status &amp; visibility</h3>
+          </div>
+          <div class="card-body">
+            {% include "dashboard/partials/_field.html" with field=form.is_active %}
+            {% include "dashboard/partials/_field.html" with field=form.is_bestseller %}
+            {% include "dashboard/partials/_field.html" with field=form.is_new_arrival %}
+            {% include "dashboard/partials/_field.html" with field=form.is_featured %}
+          </div>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-header panel-header">
+            <h3 class="panel-title">Search engine listing</h3>
+          </div>
+          <div class="card-body">
+            {% include "dashboard/partials/_field.html" with field=form.meta_title %}
+            {% include "dashboard/partials/_field.html" with field=form.meta_description %}
+            {% include "dashboard/partials/_field.html" with field=form.og_image %}
+          </div>
+        </div>
+
+        <div class="card mb-3" id="main-inventory-card">
+          <div class="card-header panel-header">
+            <h3 class="panel-title">Inventory</h3>
+          </div>
+          <div class="card-body">
+            {% include "dashboard/partials/_field.html" with field=form.stock_quantity %}
+            {% include "dashboard/partials/_field.html" with field=form.low_stock_threshold %}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</form>
+
+<script nonce="{{ csp_nonce }}">
+document.addEventListener("DOMContentLoaded", function() {
+  function updateProductFieldsVisibility() {
+    const variantRows = document.querySelectorAll('#variant-select-group tr, tbody[data-formset-body] tr');
+    let hasVariants = false;
+    
+    // check if any variant row is active
+    document.querySelectorAll('tbody[data-formset-body] tr').forEach(row => {
+      const delCheckbox = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+      if (row.style.display !== 'none' && (!delCheckbox || !delCheckbox.checked)) {
+        hasVariants = true;
+      }
+    });
+
+    const basePriceInput = document.getElementById('id_base_price');
+    const mrpInput = document.getElementById('id_mrp');
+    const purchasePriceInput = document.getElementById('id_purchase_price');
+    const stockInput = document.getElementById('id_stock_quantity');
+    const thresholdInput = document.getElementById('id_low_stock_threshold');
+
+    const basePriceCol = basePriceInput?.closest('.col-md-3');
+    const mrpCol = mrpInput?.closest('.col-md-3');
+    const purchasePriceCol = purchasePriceInput?.closest('.col-md-3');
+    const inventoryCard = document.getElementById('main-inventory-card');
+
+    if (hasVariants) {
+      if (basePriceCol) basePriceCol.style.display = 'none';
+      if (mrpCol) mrpCol.style.display = 'none';
+      if (purchasePriceCol) purchasePriceCol.style.display = 'none';
+      if (inventoryCard) inventoryCard.style.display = 'none';
+      
+      // remove required attributes 
+      if (basePriceInput) basePriceInput.required = false;
+      if (mrpInput) mrpInput.required = false;
+      if (purchasePriceInput) purchasePriceInput.required = false;
+      if (stockInput) stockInput.required = false;
+      if (thresholdInput) thresholdInput.required = false;
+    } else {
+      if (basePriceCol) basePriceCol.style.display = '';
+      if (mrpCol) mrpCol.style.display = '';
+      if (purchasePriceCol) purchasePriceCol.style.display = '';
+      if (inventoryCard) inventoryCard.style.display = '';
+      
+      if (basePriceInput) basePriceInput.required = true;
+      if (mrpInput) mrpInput.required = true;
+      if (purchasePriceInput) purchasePriceInput.required = true;
+      if (stockInput) stockInput.required = true;
+      if (thresholdInput) thresholdInput.required = true;
+    }
+  }
+
+  updateProductFieldsVisibility();
+
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('[data-formset-add]') || e.target.closest('[data-row-remove]') || e.target.closest('input[type="checkbox"][name$="-DELETE"]')) {
+      setTimeout(updateProductFieldsVisibility, 50);
+    }
+  });
+});
+</script>
+{% endblock %}

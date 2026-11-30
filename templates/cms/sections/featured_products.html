@@ -1,0 +1,3 @@
+{% load i18n %}
+{% trans "Featured Products" as fallback %}
+{% include "catalog/partials/product_rail.html" with rail_title=section_context.title|default:fallback products=section_context.products view_all_query="featured=1" %}

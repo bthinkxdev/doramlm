@@ -1,0 +1,46 @@
+{% extends "portal/base.html" %}
+{% load money %}
+
+{% block title %}Row progress{% endblock %}
+
+{% block content %}
+<div class="page-title"><h1>Row progress</h1><a class="btn btn-outline-secondary" href="{% url 'portal:tree' %}">Binary tree</a></div>
+
+{% if plan %}
+<p class="muted">Plan: {{ plan }}. Row <em>n</em> is complete only when all 2<sup>n</sup> positions that many levels below you qualify. A complete row earns only what the plan states for it.</p>
+{% for row in rows %}
+<details class="panel" {% if forloop.first %}open{% endif %}>
+  <summary>
+    <span class="fw-semibold">Row {{ row.rule.row_number }}</span>
+    — {{ row.qualified }} of {{ row.required }}
+    <span class="pill {% if row.completed_at %}pill--ok{% else %}pill--wait{% endif %}">{% if row.completed_at %}Complete{% else %}{{ row.percent }}%{% endif %}</span>
+  </summary>
+  <div class="progress my-3" role="progressbar" aria-valuenow="{{ row.percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Row {{ row.rule.row_number }} progress"><span style="width: {{ row.percent }}%"></span></div>
+  <dl class="definition">
+    <dt>Required positions</dt><dd>{{ row.required }}</dd>
+    <dt>Filled</dt><dd>{{ row.occupied }}</dd>
+    <dt>Qualified</dt><dd>{{ row.qualified }}</dd>
+    <dt>Filled, not qualified</dt><dd>{{ row.ineligible }}</dd>
+    <dt>Empty</dt><dd>{{ row.missing }}</dd>
+    <dt>A position qualifies when</dt><dd>{{ row.rule.get_criterion_display }}{% if row.rule.min_pv %} ({{ row.rule.min_pv }} points){% endif %}</dd>
+    <dt>Reward</dt><dd>{% if row.rule.reward_type == 'cash' %}{{ row.rule.reward_amount|inr }} cash{% elif row.rule.reward_type == 'token' %}{{ row.rule.reward_amount }} tokens{% else %}No reward for this row{% endif %}</dd>
+    <dt>You need</dt><dd>{{ row.rule.get_beneficiary_requirement_display }}</dd>
+    <dt>Completed on</dt><dd>{{ row.completed_at|date:"d M Y, H:i"|default:"—" }}</dd>
+    <dt>Reward record</dt><dd>{% if row.entitlement %}Granted {{ row.entitlement.created_at|date:"d M Y" }} (ref R{{ row.entitlement.pk }}){% else %}—{% endif %}</dd>
+  </dl>
+</details>
+{% empty %}<div class="empty">This plan has no rows.</div>{% endfor %}
+{% else %}
+<div class="empty">No row programme is active. Your structure is still recorded and visible in the binary tree.</div>
+{% endif %}
+
+<section class="panel">
+  <div class="panel__head"><h2>Qualification history</h2></div>
+  {% if history %}
+  <table class="records">
+    <thead><tr><th>Date</th><th>Row</th><th>Event</th><th>Qualified</th><th>Plan</th></tr></thead>
+    <tbody>{% for e in history %}<tr><td data-label="Date">{{ e.created_at|date:"d M Y, H:i" }}</td><td data-label="Row">{{ e.row_number }}</td><td data-label="Event">{{ e.kind|capfirst }}</td><td data-label="Qualified">{{ e.qualified }} / {{ e.required }}</td><td data-label="Plan">{{ e.version }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted mb-0">No events yet.</p>{% endif %}
+</section>
+{% endblock %}

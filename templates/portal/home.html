@@ -1,0 +1,105 @@
+{% extends "portal/base.html" %}
+{% load money %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<div class="page-title">
+  <div>
+    <p class="eyebrow">{{ member_record.member_id }}</p>
+    <h1>{{ member_record.full_name }}</h1>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <span class="pill {% if member_record.status == 'active' %}pill--ok{% else %}pill--bad{% endif %}">Account {{ member_record.get_status_display|lower }}</span>
+    <span class="pill {% if member_record.activated_at %}pill--ok{% else %}pill--wait{% endif %}">{% if member_record.activated_at %}Activated{% else %}Not activated{% endif %}</span>
+    <span class="pill {% if member_record.kyc_status == 'verified' %}pill--ok{% else %}pill--wait{% endif %}">Identity {{ member_record.get_kyc_status_display|lower }}</span>
+  </div>
+</div>
+
+{% if not member_record.email_verified_at %}
+<div class="alert alert-warning">
+  Verify your email address to unlock withdrawals.
+  <form class="d-inline" data-api="{% url 'api:send-verification' %}" data-success="none"><button class="btn btn-sm btn-outline-secondary" type="submit">Send the link</button></form>
+</div>
+{% endif %}
+
+<div class="grid grid--2">
+  <section class="panel wallet-cash" aria-labelledby="cash-title">
+    <p class="eyebrow" id="cash-title">Cash available</p>
+    <div class="stat">{{ cash.available|inr }}</div>
+    <p class="muted mb-3">Pending {{ cash.pending|inr }} · Reserved {{ cash.reserved|inr }}{% if cash.recoverable %} · To be recovered {{ cash.recoverable|inr }}{% endif %}</p>
+    <a class="btn btn-light" href="{% url 'portal:wallet' %}">Withdraw or view statement</a>
+  </section>
+  <section class="panel wallet-token" aria-labelledby="token-title">
+    <p class="eyebrow" id="token-title">Loyalty tokens</p>
+    <div class="stat">{{ tokens.available }}</div>
+    <p class="muted mb-3">Reserved {{ tokens.reserved }} · Redeemed {{ tokens.redeemed }}. Tokens are not money.</p>
+    <a class="btn btn-outline-secondary" href="{% url 'catalog:plp' %}">Use in the store</a>
+  </section>
+</div>
+
+<div class="grid grid--4">
+  <div class="panel"><p class="eyebrow">Direct referrals</p><div class="stat">{{ directs }}</div></div>
+  <div class="panel"><p class="eyebrow">Total team</p><div class="stat">{{ team.total }}</div></div>
+  <div class="panel"><p class="eyebrow">Left team</p><div class="stat">{{ team.left }}</div><span class="muted">{{ team.left_activated }} activated</span></div>
+  <div class="panel"><p class="eyebrow">Right team</p><div class="stat">{{ team.right }}</div><span class="muted">{{ team.right_activated }} activated</span></div>
+</div>
+
+<section class="panel">
+  <div class="panel__head"><h2>Your referral link</h2><span class="muted">Code {{ member_record.referral_code }}</span></div>
+  <div class="copy-row">
+    <input class="form-control" value="{{ referral_link }}" readonly aria-label="Referral link">
+    <button type="button" class="btn btn-primary" data-copy="{{ referral_link }}">Copy link</button>
+  </div>
+</section>
+
+<div class="grid grid--2">
+  <section class="panel">
+    <div class="panel__head"><h2>Row progress</h2><a href="{% url 'portal:rows' %}">All rows</a></div>
+    {% if next_row %}
+      <p class="mb-2">Row {{ next_row.rule.row_number }}: <strong>{{ next_row.qualified }} of {{ next_row.required }}</strong> positions qualify{% if next_row.completed_at %} (complete){% endif %}.</p>
+      <div class="progress" role="progressbar" aria-valuenow="{{ next_row.percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Row {{ next_row.rule.row_number }} progress"><span style="width: {{ next_row.percent }}%"></span></div>
+    {% else %}
+      <p class="muted mb-0">No row programme is active at the moment.</p>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel__head"><h2>Earnings to date</h2><a href="{% url 'portal:earnings' %}">Details</a></div>
+    <dl class="definition">
+      <dt>Referral</dt><dd>{{ earnings.referral_commission|inr }}</dd>
+      <dt>Binary</dt><dd>{{ earnings.binary_commission|inr }}</dd>
+      <dt>Row rewards</dt><dd>{{ earnings.row_reward|inr }}</dd>
+      <dt>Reversed</dt><dd>{{ cash.total_reversed|inr }}</dd>
+      <dt>Withdrawn</dt><dd>{{ cash.total_withdrawn|inr }}</dd>
+    </dl>
+  </section>
+</div>
+
+<div class="grid grid--3">
+  <section class="panel">
+    <div class="panel__head"><h2>Recent earnings</h2></div>
+    {% for c in recent_commissions %}
+      <p class="mb-2">{{ c.get_kind_display }} · <strong>{{ c.amount_paise|inr }}</strong><br><span class="muted">{{ c.created_at|date:"d M Y" }} · {{ c.get_status_display }}</span></p>
+    {% empty %}<p class="muted mb-0">Nothing yet.</p>{% endfor %}
+  </section>
+  <section class="panel">
+    <div class="panel__head"><h2>Withdrawals</h2><a href="{% url 'portal:payouts' %}">All</a></div>
+    {% for p in recent_payouts %}
+      <p class="mb-2">{{ p.reference }} · <strong>{{ p.amount_paise|inr }}</strong><br><span class="muted">{{ p.get_status_display }}</span></p>
+    {% empty %}<p class="muted mb-0">No withdrawals yet.</p>{% endfor %}
+  </section>
+  <section class="panel">
+    <div class="panel__head"><h2>Recent orders</h2><a href="{% url 'orders:list' %}">All</a></div>
+    {% for o in recent_orders %}
+      <p class="mb-2"><a href="{% url 'orders:detail' o.pk %}">{{ o.order_number }}</a> · ₹{{ o.total_amount }}<br><span class="muted">{{ o.get_order_status_display }}</span></p>
+    {% empty %}<p class="muted mb-0">No orders yet. <a href="{% url 'catalog:plp' %}">Visit the store</a></p>{% endfor %}
+  </section>
+</div>
+
+{% if notices %}
+<section class="panel">
+  <div class="panel__head"><h2>Unread alerts</h2><a href="{% url 'portal:notifications' %}">All</a></div>
+  {% for n in notices %}<p class="mb-2"><strong>{{ n.title }}</strong><br><span class="muted">{{ n.body }}</span></p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

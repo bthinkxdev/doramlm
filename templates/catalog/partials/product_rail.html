@@ -1,0 +1,31 @@
+{% load i18n static %}
+{% static 'store/icons.svg' as icons %}
+<section class="qc-section">
+  <div class="container">
+    <div class="qc-section__head">
+      {% if rail_title %}<h2>{{ rail_title }}</h2>{% endif %}
+      {% if category %}
+      <a class="qc-seeall" href="{% url 'catalog:plp-category' category_slug=category.slug %}">{% trans "See all" %}</a>
+      {% else %}
+      <a class="qc-seeall" href="{% url 'catalog:plp' %}{% if view_all_query %}?{{ view_all_query }}{% endif %}">{% trans "See all" %}</a>
+      {% endif %}
+    </div>
+    <div class="qc-rail">
+      <button type="button" class="qc-rail__arrow qc-rail__arrow--prev" data-rail-scroll="prev" aria-label="{% trans 'Previous products' %}">
+        <svg aria-hidden="true"><use href="{{ icons }}#chevron"></use></svg>
+      </button>
+      <div class="qc-rail__track" role="list" data-rail-track>
+        {% for product in products %}
+        <div class="qc-rail__item" role="listitem">
+          {% include "catalog/partials/product_card.html" with product=product show_free_delivery=True %}
+        </div>
+        {% empty %}
+        <p class="text-muted small">{% trans "No products available." %}</p>
+        {% endfor %}
+      </div>
+      <button type="button" class="qc-rail__arrow qc-rail__arrow--next" data-rail-scroll="next" aria-label="{% trans 'Next products' %}">
+        <svg aria-hidden="true"><use href="{{ icons }}#chevron"></use></svg>
+      </button>
+    </div>
+  </div>
+</section>

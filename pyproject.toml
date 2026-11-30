@@ -1,0 +1,50 @@
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+exclude = '''
+/(
+    \.git
+  | \.venv
+  | venv
+  | migrations
+  | staticfiles
+)/
+'''
+
+[tool.isort]
+profile = "black"
+line_length = 100
+skip = ["migrations", ".venv", "venv"]
+known_first_party = [
+    "accounts",
+    "api",
+    "audit",
+    "cart",
+    "catalog",
+    "checkout",
+    "cms",
+    "compensation",
+    "config",
+    "core",
+    "dashboard",
+    "delhivery",
+    "delivery",
+    "events",
+    "indiapost",
+    "ledger",
+    "marketing",
+    "members",
+    "network",
+    "notifications",
+    "orders",
+    "payments",
+    "payouts",
+    "portal",
+    "recurring",
+    "reports",
+    "returns",
+    "shipnext",
+    "support",
+    "tests_platform",
+    "tokens",
+]

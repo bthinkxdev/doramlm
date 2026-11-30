@@ -1,0 +1,40 @@
+{% extends "portal/base.html" %}
+{% load money %}
+
+{% block title %}Earnings{% endblock %}
+
+{% block content %}
+<div class="page-title"><h1>Earnings</h1><a class="btn btn-outline-secondary" href="{% url 'portal:earnings-export' %}">Download statement</a></div>
+<div class="grid grid--3">
+  {% for label, value in totals %}<div class="panel"><p class="eyebrow">{{ label }}</p><div class="stat">{{ value|inr }}</div></div>{% endfor %}
+</div>
+<section class="panel">
+  <form class="filters" method="get">
+    <div><label class="form-label" for="kind">Type</label>
+      <select class="form-select" id="kind" name="kind" data-autosubmit>
+        <option value="">All earnings</option>
+        <option value="referral" {% if kind == 'referral' %}selected{% endif %}>Referral</option>
+        <option value="binary" {% if kind == 'binary' %}selected{% endif %}>Binary</option>
+        <option value="row" {% if kind == 'row' %}selected{% endif %}>Row reward</option>
+      </select></div>
+  </form>
+  {% if page_obj.object_list %}
+  <table class="records">
+    <thead><tr><th>Date</th><th>Earning</th><th>Calculation</th><th class="num">Amount</th><th class="num">Reversed</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for c in page_obj.object_list %}
+      <tr>
+        <td data-label="Date">{{ c.created_at|date:"d M Y" }}</td>
+        <td data-label="Earning">{{ c.get_kind_display }}{% if c.level %}, level {{ c.level }}{% endif %}{% if c.order %}<br><span class="muted">Order {{ c.order.order_number }}</span>{% endif %}</td>
+        <td data-label="Calculation">{% if c.rate_bps %}{{ c.rate_bps|percent_of_bps }} of {{ c.base_paise|inr }}{% else %}Fixed row reward{% endif %}<br><span class="muted">{{ c.version }}</span></td>
+        <td data-label="Amount" class="num">{{ c.amount_paise|inr }}</td>
+        <td data-label="Reversed" class="num">{% if c.reversed_paise %}{{ c.reversed_paise|inr }}{% else %}—{% endif %}</td>
+        <td data-label="Status"><span class="pill {% if c.status == 'released' %}pill--ok{% elif c.status == 'pending' %}pill--wait{% else %}pill--bad{% endif %}">{{ c.get_status_display }}</span>{% if c.status == 'pending' %}<br><span class="muted">from {{ c.available_at|date:"d M" }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "portal/pager.html" %}
+  {% else %}<div class="empty">No earnings recorded yet.</div>{% endif %}
+</section>
+{% endblock %}

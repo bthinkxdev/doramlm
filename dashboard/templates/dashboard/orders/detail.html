@@ -1,0 +1,277 @@
+{% extends "dashboard/base.html" %}
+{% load dashboard_extras %}
+
+{% block title %}Order {{ order.order_number }}{% endblock %}
+{% block page_title %}Order {{ order.order_number }}{% endblock %}
+{% block breadcrumbs %}
+<p class="mb-0 text-secondary">
+  {% if order.confirmed_at %}
+    Confirmed {{ order.confirmed_at|date:"M d, Y H:i" }}
+  {% else %}
+    Placed {{ order.created_at|date:"M d, Y H:i" }}
+  {% endif %}
+</p>
+{% endblock %}
+{% block page_actions %}
+<a href="{% url 'dashboard:order-invoice' order.pk %}" class="btn btn-outline-secondary me-2" target="_blank"><i class="ti ti-file-invoice me-1"></i>View / Download Invoice</a>
+<a href="{% url 'dashboard:order-list' %}" class="btn btn-light"><i class="ti ti-arrow-left me-1"></i>Back to orders</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3 d-flex justify-content-between align-items-center">
+        <h3 class="h5 mb-0">Line Items</h3>
+        <span class="badge {{ order.order_status|order_status_badge }}">{{ order.get_order_status_display }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table mb-0 align-middle">
+          <thead class="table-light"><tr><th>Product</th><th>Variant</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead>
+          <tbody>
+            {% for item in items %}
+            <tr>
+              <td>{{ item.product.name }}</td>
+              <td>{{ item.variant_name|default:"—" }}</td>
+              <td>{{ item.quantity }}</td>
+              <td>{{ item.unit_price|floatformat:2 }}</td>
+              <td>{{ item.quantity|floatformat:0 }} × {{ item.unit_price|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-secondary py-4">No items.</td></tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr><td colspan="4" class="text-end">Subtotal</td><td>{{ order.subtotal|floatformat:2 }}</td></tr>
+            <tr><td colspan="4" class="text-end">Coupon discount</td><td>-{{ order.coupon_discount|floatformat:2 }}</td></tr>
+            {% if order.token_discount %}<tr><td colspan="4" class="text-end">Loyalty tokens</td><td>-{{ order.token_discount|floatformat:2 }}</td></tr>{% endif %}
+            <tr><td colspan="4" class="text-end">Delivery</td><td>{{ order.delivery_charge|floatformat:2 }}</td></tr>
+            <tr class="fw-bold"><td colspan="4" class="text-end">Total</td><td>{{ order.total_amount|floatformat:2 }} {% if order.currency %}{{ order.currency.code }}{% endif %}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    {% if order.return_requests.all %}
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Returns</h3></div>
+      <ul class="list-group list-group-flush">
+        {% for rr in order.return_requests.all %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <div>
+            <a href="{% url 'dashboard:return-detail' rr.pk %}" class="fw-semibold">{{ rr.return_number }}</a>
+            <div class="small text-secondary">{{ rr.get_resolution_display }} &middot; {{ rr.created_at|date:"M d, Y" }}</div>
+          </div>
+          <span class="badge bg-secondary-subtle text-secondary">{{ rr.get_status_display }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Status History</h3></div>
+      <ul class="list-group list-group-flush">
+        {% for h in history %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <div><span class="text-secondary">{{ h.from_status }}</span> <i class="ti ti-arrow-right mx-1"></i> <strong>{{ h.to_status }}</strong>
+            {% if h.note %}<div class="small text-muted">{{ h.display_note }}</div>{% endif %}
+          </div>
+          <div class="text-end small text-secondary">{{ h.changed_at|date:"M d, H:i" }}<br>{{ h.changed_by|default:"system" }}</div>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-center text-secondary py-4">No status changes recorded.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Payments</h3></div>
+      <div class="table-responsive">
+        <table class="table mb-0 align-middle">
+          <thead class="table-light"><tr><th>Gateway</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead>
+          <tbody>
+            {% for pay in payments %}
+            <tr>
+              <td>{{ pay.gateway_key }}</td>
+              <td>{{ pay.amount|floatformat:2 }} {{ pay.currency.code }}</td>
+              <td><span class="badge bg-secondary-subtle text-secondary">{{ pay.get_status_display }}</span></td>
+              <td class="small text-muted">{{ pay.external_transaction_id|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-secondary py-4">No payment records.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if order.active_shipment %}
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3 d-flex justify-content-between align-items-center">
+        <h3 class="h5 mb-0">India Post Logistics</h3>
+        {% with status=order.indiapost_shipment.tracking_status|lower %}
+        {% if status == 'delivered' or status == 'out for delivery' or status == 'item_delivered' %}
+        <span class="badge bg-success-subtle text-success">{{ order.indiapost_shipment.tracking_status }}</span>
+        {% elif status == 'error' or 'error' in status or status == 'cancelled' or 'rto' in status or 'returned' in status %}
+        <span class="badge bg-danger-subtle text-danger">{{ order.indiapost_shipment.tracking_status }}</span>
+        {% elif status == 'in transit' or status == 'shipped' or status == 'dispatched' or 'dispatched' in status or 'bag' in status %}
+        <span class="badge bg-primary-subtle text-primary">{{ order.indiapost_shipment.tracking_status }}</span>
+        {% else %}
+        <span class="badge bg-warning-subtle text-warning">{{ order.indiapost_shipment.tracking_status }}</span>
+        {% endif %}
+        {% endwith %}
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <span class="text-secondary small d-block mb-1">Article / Barcode Number</span>
+            <strong>{{ order.indiapost_shipment.barcode_number|default:"Pending Allocation" }}</strong>
+            {% if order.indiapost_shipment.barcode_number %}
+            <div class="mt-2 d-flex gap-2">
+              <a href="https://www.indiapost.gov.in/_layouts/15/dpt.cpt.application/tracking.aspx?trackingno={{ order.indiapost_shipment.barcode_number }}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="ti ti-external-link me-1"></i>Track on India Post</a>
+              {% if order.indiapost_shipment.label_pdf %}
+              <a href="{% url 'indiapost:download-label' order.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="ti ti-printer me-1"></i>Download Label</a>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+          <div class="col-md-6 border-start">
+            <span class="text-secondary small d-block mb-1">Service & Tariff</span>
+            <span class="fw-medium d-block">{{ order.indiapost_shipment.article_type }}</span>
+            <small class="text-muted">₹{{ order.indiapost_shipment.calculated_tariff|default:"0.00" }}</small>
+          </div>
+          {% if order.indiapost_shipment.error_message %}
+          <div class="col-12">
+            <div class="alert alert-danger bg-danger-subtle text-danger border-danger-subtle small mb-0 mt-2" role="alert">
+              <strong><i class="ti ti-alert-circle me-1"></i>Last Logs/Error:</strong> {{ order.indiapost_shipment.error_message }}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <div class="col-12 col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3 d-flex justify-content-between align-items-center">
+        <h3 class="h5 mb-0">Update Tracking ID</h3>
+        <span class="badge bg-light text-dark border">{{ order.carrier_display_name }}</span>
+      </div>
+      <div class="card-body p-4">
+        <form method="post" action="{% url 'dashboard:order-tracking-update' order.pk %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">India Post Barcode Number</label>
+            <input type="text" name="waybill_number" class="form-control" value="{{ order.tracking_number|default:'' }}" placeholder="Enter Tracking ID">
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Save Tracking ID</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Update Status</h3></div>
+      <div class="card-body p-4">
+        {% if allowed_choices %}
+        <form method="post" action="{% url 'dashboard:order-transition' order.pk %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">New status</label>
+            <select name="new_status" class="form-select" required>
+              {% for value, label in allowed_choices %}
+                <option value="{{ value }}" {% if value == order.order_status %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Note (optional)</label>
+            <textarea name="note" rows="2" class="form-control"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Apply transition</button>
+        </form>
+        {% elif order.order_status == "picked_up" or order.order_status == "in_transit" or order.order_status == "out_for_delivery" %}
+        <p class="text-secondary mb-0">Status is <strong>{{ order.get_order_status_display }}</strong> — updates automatically from the courier. No manual action available.</p>
+        {% else %}
+        <p class="text-secondary mb-0">This order is in a terminal state ({{ order.get_order_status_display }}). No further transitions are allowed.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Money</h3></div>
+      <div class="card-body p-4">
+        <p class="mb-2">Payment state: <strong>{{ order.get_payment_state_display }}</strong></p>
+        <p class="text-secondary small">Refunds, cash collection and provider checks are recorded with their evidence.</p>
+        <a class="btn btn-primary w-100" href="{% url 'dashboard:order-money' order.pk %}">Payments and refunds</a>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Delivery address</h3></div>
+      <div class="card-body p-4">
+        {% if address_editable %}
+        <form method="post" action="{% url 'dashboard:order-address-update' order.pk %}">
+          {% csrf_token %}
+          <div class="mb-2">
+            <label class="form-label">Name</label>
+            {{ address_form.name }}
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Email</label>
+            {{ address_form.email }}
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Phone</label>
+            {{ address_form.phone }}
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Address line 1</label>
+            {{ address_form.line1 }}
+          </div>
+          <div class="mb-2">
+            <label class="form-label">{% if order.post_office %}Post Office{% else %}Address line 2{% endif %}</label>
+            {{ address_form.line2 }}
+          </div>
+          <div class="mb-2">
+            <label class="form-label">City</label>
+            {{ address_form.city }}
+          </div>
+          <div class="mb-2">
+            <label class="form-label">State</label>
+            {{ address_form.state }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Pincode</label>
+            {{ address_form.pincode }}
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Save Address</button>
+        </form>
+        {% else %}
+        <p class="text-secondary small mb-3">This order is {{ order.get_order_status_display }} — the delivery address can no longer be edited.</p>
+        <div class="small">
+          {% for key, value in order.delivery_address_snapshot.items %}
+            {% if key != 'label' %}
+            <div><span class="text-secondary">{% if key == 'line2' and order.post_office %}Post Office{% else %}{{ key }}{% endif %}:</span> {{ value }}</div>
+            {% endif %}
+          {% empty %}<p class="text-secondary mb-0">No snapshot.</p>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if pod %}
+    <div class="card">
+      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Proof of Delivery</h3></div>
+      <div class="card-body p-4 small">
+        <p class="mb-1">Recipient: {{ pod.recipient_name }}</p>
+        <p class="mb-0">Delivered: {{ pod.delivered_at|date:"M d, Y H:i" }}</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

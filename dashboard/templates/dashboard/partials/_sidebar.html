@@ -1,0 +1,111 @@
+<aside id="sidebar" class="sidebar">
+  <div class="logo-area">
+    <a href="{% url 'dashboard:home' %}" class="d-inline-flex align-items-center">
+      <img src="{{ brand_logo }}" alt="" width="28" height="28" style="border-radius: 50%; object-fit: contain;" />
+      <span class="logo-text ms-2 fw-semibold">{{ brand_name }}</span>
+    </a>
+  </div>
+  <ul class="nav flex-column">
+    <li class="px-4 py-2"><small class="nav-text text-secondary text-uppercase">Main</small></li>
+    <li>
+      <a class="nav-link {% if nav_section == 'home' %}active{% endif %}" href="{% url 'dashboard:home' %}">
+        <i class="ti ti-home"></i><span class="nav-text">Dashboard</span>
+      </a>
+    </li>
+    {% if "reports_view" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'overview' %}active{% endif %}" href="{% url 'dashboard:business' %}"><i class="ti ti-chart-pie"></i><span class="nav-text">Business overview</span></a></li>
+    {% endif %}
+    {% if "members_view" in admin_perms or "payouts_review" in admin_perms or "compensation_view" in admin_perms %}
+    <li class="px-4 pt-4 pb-2"><small class="nav-text text-secondary text-uppercase">Network</small></li>
+    {% endif %}
+    {% if "members_view" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'members' %}active{% endif %}" href="{% url 'dashboard:member-list' %}"><i class="ti ti-users"></i><span class="nav-text">Members</span></a></li>
+    <li><a class="nav-link {% if nav_section == 'network' %}active{% endif %}" href="{% url 'dashboard:network-tree' %}"><i class="ti ti-binary-tree"></i><span class="nav-text">Binary tree</span></a></li>
+    {% endif %}
+    {% if "kyc_review" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'checks' %}active{% endif %}" href="{% url 'dashboard:checks' %}"><i class="ti ti-id"></i><span class="nav-text">Identity checks</span></a></li>
+    {% endif %}
+    {% if "compensation_view" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'compensation' %}active{% endif %}" href="{% url 'dashboard:plan-list' %}"><i class="ti ti-percentage"></i><span class="nav-text">Compensation</span></a></li>
+    {% endif %}
+    {% if "wallets_view" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'wallets' %}active{% endif %}" href="{% url 'dashboard:wallets' %}"><i class="ti ti-wallet"></i><span class="nav-text">Wallets and ledger</span></a></li>
+    {% endif %}
+    {% if "payouts_review" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'payouts' %}active{% endif %}" href="{% url 'dashboard:payout-list' %}"><i class="ti ti-building-bank"></i><span class="nav-text">Withdrawals</span></a></li>
+    {% endif %}
+
+    <li class="px-4 pt-4 pb-2"><small class="nav-text text-secondary text-uppercase">Commerce</small></li>
+    <li>
+      <details class="nav-group" {% if nav_section in store_sections %}open{% endif %}>
+        <summary class="nav-link">
+          <i class="ti ti-building-store"></i><span class="nav-text">Online store</span>{% if pending_returns_count %}<span class="badge bg-warning-subtle text-warning ms-auto nav-text">{{ pending_returns_count }}</span>{% endif %}<i class="ti ti-chevron-down nav-group__arrow nav-text"></i>
+        </summary>
+        <ul class="nav flex-column nav-group__items">
+          {% if "reports_view" in admin_perms %}
+          <li><a class="nav-link {% if nav_section == 'store' %}active{% endif %}" href="{% url 'dashboard:store-home' %}"><i class="ti ti-chart-line"></i><span class="nav-text">Store overview</span></a></li>
+          {% endif %}
+          <li><a class="nav-link" href="{% url 'cms:homepage' %}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i><span class="nav-text">Visit store</span></a></li>
+          {% if "orders_manage" in admin_perms %}
+          <li><a class="nav-link {% if nav_section == 'orders' %}active{% endif %}" href="{% url 'dashboard:order-list' %}"><i class="ti ti-shopping-cart"></i><span class="nav-text">Orders</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'returns' %}active{% endif %}" href="{% url 'dashboard:return-list' %}"><i class="ti ti-arrow-back-up"></i><span class="nav-text">Returns</span>{% if pending_returns_count %}<span class="badge bg-warning-subtle text-warning ms-auto nav-text">{{ pending_returns_count }}</span>{% endif %}</a></li>
+          {% endif %}
+          {% if "payments_view" in admin_perms %}
+          <li><a class="nav-link {% if nav_section == 'payments' %}active{% endif %}" href="{% url 'dashboard:payment-list' %}"><i class="ti ti-cash"></i><span class="nav-text">Payments</span></a></li>
+          {% endif %}
+          {% if "reports_view" in admin_perms %}
+          <li><a class="nav-link {% if nav_section == 'reports' %}active{% endif %}" href="{% url 'dashboard:reports' %}"><i class="ti ti-chart-bar"></i><span class="nav-text">Sales reports</span></a></li>
+          {% endif %}
+          {% if "store_manage" in admin_perms %}
+          <li><a class="nav-link {% if nav_section == 'products' %}active{% endif %}" href="{% url 'dashboard:product-list' %}"><i class="ti ti-box-seam"></i><span class="nav-text">Products</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'categories' %}active{% endif %}" href="{% url 'dashboard:category-list' %}"><i class="ti ti-category"></i><span class="nav-text">Categories</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'brands' %}active{% endif %}" href="{% url 'dashboard:brand-list' %}"><i class="ti ti-tag"></i><span class="nav-text">Brands</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'size_charts' %}active{% endif %}" href="{% url 'dashboard:sizechart-list' %}"><i class="ti ti-ruler-measure"></i><span class="nav-text">Size charts</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'reviews' %}active{% endif %}" href="{% url 'dashboard:review-list' %}"><i class="ti ti-star"></i><span class="nav-text">Reviews</span></a></li>
+          {% endif %}
+          {% if "customers_view" in admin_perms %}
+          <li><a class="nav-link {% if nav_section == 'customers' %}active{% endif %}" href="{% url 'dashboard:customer-list' %}"><i class="ti ti-user"></i><span class="nav-text">Customers</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'inquiries' %}active{% endif %}" href="{% url 'dashboard:inquiry-list' %}"><i class="ti ti-messages"></i><span class="nav-text">Inquiries</span></a></li>
+          {% endif %}
+          {% if "store_manage" in admin_perms %}
+          <li><a class="nav-link {% if nav_section == 'coupons' %}active{% endif %}" href="{% url 'dashboard:coupon-list' %}"><i class="ti ti-ticket"></i><span class="nav-text">Coupons</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'flashsales' %}active{% endif %}" href="{% url 'dashboard:flashsale-list' %}"><i class="ti ti-bolt"></i><span class="nav-text">Flash sales</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'newsletter' %}active{% endif %}" href="{% url 'dashboard:newsletter-list' %}"><i class="ti ti-mail"></i><span class="nav-text">Newsletter</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'homepage' %}active{% endif %}" href="{% url 'dashboard:homepagesection-list' %}"><i class="ti ti-layout-dashboard"></i><span class="nav-text">Store front page</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'heroslides' %}active{% endif %}" href="{% url 'dashboard:heroslide-list' %}"><i class="ti ti-photo"></i><span class="nav-text">Banners</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'blog' %}active{% endif %}" href="{% url 'dashboard:blogpost-list' %}"><i class="ti ti-article"></i><span class="nav-text">Blog</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'pages' %}active{% endif %}" href="{% url 'dashboard:page-list' %}"><i class="ti ti-file-text"></i><span class="nav-text">Pages</span></a></li>
+          <li><a class="nav-link {% if nav_section == 'faqs' %}active{% endif %}" href="{% url 'dashboard:faq-list' %}"><i class="ti ti-help"></i><span class="nav-text">FAQs</span></a></li>
+          {% endif %}
+        </ul>
+      </details>
+    </li>
+
+    <li class="px-4 pt-4 pb-2"><small class="nav-text text-secondary text-uppercase">System</small></li>
+    {% if "support_manage" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'support' %}active{% endif %}" href="{% url 'dashboard:ticket-list' %}"><i class="ti ti-lifebuoy"></i><span class="nav-text">Support</span></a></li>
+    {% endif %}
+    {% if "audit_view" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'audit' %}active{% endif %}" href="{% url 'dashboard:audit-log' %}"><i class="ti ti-history"></i><span class="nav-text">Audit trail</span></a></li>
+    {% endif %}
+    {% if "system_manage" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'system' %}active{% endif %}" href="{% url 'dashboard:system-events' %}"><i class="ti ti-refresh-alert"></i><span class="nav-text">Background work</span></a></li>
+    {% endif %}
+    {% if "staff_manage" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'staff' %}active{% endif %}" href="{% url 'dashboard:staff-list' %}"><i class="ti ti-shield-lock"></i><span class="nav-text">Staff and roles</span></a></li>
+    {% endif %}
+    {% if "settings_manage" in admin_perms %}
+    <li><a class="nav-link {% if nav_section == 'settings' %}active{% endif %}" href="{% url 'dashboard:settings' %}"><i class="ti ti-settings"></i><span class="nav-text">Settings</span></a></li>
+    {% endif %}
+
+    <li class="px-4 pt-4 pb-2"><small class="nav-text text-secondary text-uppercase">Account</small></li>
+    <li>
+      <a class="nav-link" href="{% url 'accounts:sessions' %}"><i class="ti ti-lock"></i><span class="nav-text">Security</span></a>
+    </li>
+    <li>
+      <a class="nav-link" href="{% url 'dashboard:logout' %}">
+        <i class="ti ti-logout"></i><span class="nav-text">Log out</span>
+      </a>
+    </li>
+  </ul>
+</aside>

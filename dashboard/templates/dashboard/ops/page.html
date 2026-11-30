@@ -1,0 +1,72 @@
+{% extends "dashboard/base.html" %}
+{% load money static %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block breadcrumbs %}{% if subtitle %}<p class="text-muted mb-0">{{ subtitle }}</p>{% endif %}{% endblock %}
+{% block page_actions %}
+  <div class="d-flex flex-wrap gap-2">{% for item in page_links %}<a class="btn btn-outline-secondary" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}</div>
+{% endblock %}
+
+{% block content %}
+{% if stats %}
+<div class="ops-stats">
+  {% for label, value in stats %}<div class="card"><div class="card-body"><div class="text-muted small">{{ label }}</div><div class="ops-stat">{{ value }}</div></div></div>{% endfor %}
+</div>
+{% endif %}
+
+{% if filters %}
+<form method="get" class="ops-filters">
+  {% for field in filters %}<div><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+  <button class="btn btn-primary" type="submit">Apply</button>
+</form>
+{% endif %}
+
+{% for block in blocks %}
+<section class="card mb-3">
+  {% if block.title %}<div class="card-header"><h2 class="h5 mb-0">{{ block.title }}</h2></div>{% endif %}
+  <div class="card-body">
+    {% if block.note %}<p class="text-muted">{{ block.note }}</p>{% endif %}
+
+    {% if block.type == "table" %}
+      {% if block.rows %}
+        <div class="table-responsive">
+          <table class="table table-hover ops-table">
+            <thead><tr>{% for header in block.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for row in block.rows %}
+              <tr>{% for header, item in row %}<td data-label="{{ header }}"{% if item.numeric %} class="ops-num"{% endif %}>{% include "dashboard/ops/cell.html" %}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if block.page and block.page.has_other_pages %}
+          <nav class="d-flex justify-content-between align-items-center mt-3 gap-2" aria-label="Pages">
+            {% if block.page.has_previous %}<a class="btn btn-outline-secondary" href="{% page_query block.page.previous_page_number %}">Previous</a>{% else %}<span></span>{% endif %}
+            <span class="text-muted small">Page {{ block.page.number }} of {{ block.page.paginator.num_pages }} · {{ block.page.paginator.count }} records</span>
+            {% if block.page.has_next %}<a class="btn btn-outline-secondary" href="{% page_query block.page.next_page_number %}">Next</a>{% else %}<span></span>{% endif %}
+          </nav>
+        {% endif %}
+      {% else %}
+        <p class="text-center text-muted py-3 mb-0">{{ block.empty }}</p>
+      {% endif %}
+
+    {% elif block.type == "details" %}
+      <dl class="ops-details">{% for label, item in block.pairs %}<dt>{{ label }}</dt><dd>{% include "dashboard/ops/cell.html" %}</dd>{% endfor %}</dl>
+
+    {% elif block.type == "forms" %}
+      <div class="ops-forms">
+        {% for action in block.forms %}{% include "dashboard/ops/action.html" %}{% endfor %}
+      </div>
+
+    {% elif block.type == "tree" %}
+      <link href="{% static 'ui/css/portal.css' %}" rel="stylesheet">
+      {% include "portal/tree_widget.html" with tree_url=block.url tree_member=block.member %}
+      <script type="module" src="{% static 'ui/js/modules/binary-tree.js' %}"></script>
+    {% endif %}
+
+    {% if block.actions %}<div class="d-flex flex-wrap gap-2 mt-3">{% for action in block.actions %}{% include "dashboard/ops/action.html" %}{% endfor %}</div>{% endif %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

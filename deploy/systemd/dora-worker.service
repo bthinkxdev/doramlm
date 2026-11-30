@@ -1,0 +1,25 @@
+[Unit]
+Description=Dora LLM background worker (Celery)
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+User=dora
+Group=www-data
+WorkingDirectory=/srv/dora/app
+EnvironmentFile=/etc/dora/dora.env
+Environment=DJANGO_SETTINGS_MODULE=config.settings.prod
+UMask=0007
+ExecStart=/srv/dora/venv/bin/celery -A config worker --loglevel=INFO --concurrency=2
+KillSignal=SIGTERM
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/dora/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,27 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Support{% endblock %}
+
+{% block content %}
+<div class="page-title"><h1>Support</h1></div>
+<section class="panel">
+  <div class="panel__head"><h2>New request</h2></div>
+  <form data-api="{% url 'api:tickets' %}" data-success="redirect">
+    <div class="mb-2"><label class="form-label" for="category">Topic</label>
+      <select class="form-select" id="category" name="category">{% for value, label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="mb-2"><label class="form-label" for="subject">Subject</label><input class="form-control" id="subject" name="subject" maxlength="150" required></div>
+    <div class="mb-3"><label class="form-label" for="body">Message</label><textarea class="form-control" id="body" name="body" maxlength="4000" required></textarea></div>
+    <button class="btn btn-primary" type="submit">Send request</button>
+  </form>
+</section>
+<section class="panel">
+  <div class="panel__head"><h2>Your requests</h2></div>
+  {% if page_obj.object_list %}
+  <table class="records">
+    <thead><tr><th>Request</th><th>Subject</th><th>Status</th><th>Updated</th></tr></thead>
+    <tbody>{% for t in page_obj.object_list %}<tr><td data-label="Request"><a href="{% url 'portal:ticket' t.pk %}">{{ t.number }}</a></td><td data-label="Subject">{{ t.subject }}</td><td data-label="Status">{{ t.get_status_display }}</td><td data-label="Updated">{{ t.updated_at|date:"d M Y" }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% include "portal/pager.html" %}
+  {% else %}<div class="empty">No requests yet.</div>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Dashboard{% endblock %} · {{ brand_name }} Admin</title>
+  <link rel="icon" href="{{ brand_logo }}" />
+
+  <link href="{% static 'ui/css/tokens.css' %}" rel="stylesheet">
+  <link href="{% static 'ui/css/components.css' %}" rel="stylesheet">
+  <link href="{% static 'ui/css/utilities.css' %}" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css" rel="stylesheet" />
+  <link href="{% static 'dashboard/css/dashboard.css' %}" rel="stylesheet" />
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <div id="overlay" class="overlay"></div>
+
+  {% include "dashboard/partials/_topbar.html" %}
+  {% include "dashboard/partials/_sidebar.html" %}
+
+  <main id="content" class="content py-10">
+    <div class="container-fluid">
+      {% block page_header %}
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
+        <div>
+          <h1 class="fs-3 mb-1">{% block page_title %}Dashboard{% endblock %}</h1>
+          {% block breadcrumbs %}{% endblock %}
+        </div>
+        <div>{% block page_actions %}{% endblock %}</div>
+      </div>
+      {% endblock %}
+
+      {% include "dashboard/partials/_messages.html" %}
+
+      {% block content %}{% endblock %}
+
+      <div class="row">
+        <div class="col-12">
+          <footer class="text-center py-2 mt-6 text-secondary">
+            <p class="mb-0 small">{{ brand_name }} Admin Dashboard · &copy; {% now "Y" %}</p>
+          </footer>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/widgets.js' %}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'ui/js/actions.js' %}"></script>
+  <script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
+  <script nonce="{{ csp_nonce }}" src="{% static 'dashboard/js/dashboard.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

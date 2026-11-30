@@ -1,0 +1,37 @@
+{% load static i18n %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#174C3C">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{{ brand_name }}{% endblock %}</title>
+  <link rel="icon" href="{{ brand_logo }}">
+  <link rel="manifest" href="{% url 'manifest' %}">
+  <link href="{% static 'ui/css/tokens.css' %}" rel="stylesheet">
+  <link href="{% static 'ui/css/components.css' %}" rel="stylesheet">
+  <link href="{% static 'ui/css/utilities.css' %}" rel="stylesheet">
+</head>
+<body>
+  <main class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-12 col-md-7 col-lg-5">
+        <div class="d-flex align-items-center justify-content-center gap-2 mb-4">
+          <img src="{{ brand_logo }}" alt="" width="40" height="40" style="object-fit: contain;">
+          <span class="fs-4 fw-semibold">{{ brand_name }}</span>
+        </div>
+        <div class="card">
+          <div class="card-body p-4">
+            <h1 class="h3 mb-3">{% block heading %}{% endblock %}</h1>
+            {% for message in messages %}<div class="alert alert-info" role="status">{{ message }}</div>{% endfor %}
+            {% block card %}{% endblock %}
+          </div>
+        </div>
+        <p class="small text-center mt-3 mb-0"><a href="{% url 'cms:homepage' %}">{% trans "Visit the online store" %}</a></p>
+      </div>
+    </div>
+  </main>
+  <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/widgets.js' %}"></script>
+  <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/actions.js' %}"></script>
+</body>
+</html>

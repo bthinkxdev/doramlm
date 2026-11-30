@@ -1,0 +1,46 @@
+{% load i18n static storefront_tags %}
+{% static 'store/icons.svg' as icons %}
+{% card_prices product as prices %}
+{% with options=product.card_variants image=product.primary_images.0 %}
+<article class="qc-card{% if not product.any_in_stock %} is-out{% endif %}" data-product-id="{{ product.pk }}">
+  <div class="qc-card__media">
+    <a href="{% url 'catalog:pdp' slug=product.slug %}" tabindex="-1" aria-hidden="true">
+      {% if image and image.image %}
+      <img src="{{ image.image.url }}" alt="" width="320" height="320" loading="lazy" data-fallback-src="{% static 'img/product-placeholder.svg' %}">
+      {% else %}
+      <img src="{% static 'img/product-placeholder.svg' %}" alt="" width="320" height="320" loading="lazy" class="qc-card__noimage">
+      {% endif %}
+    </a>
+    {% if prices.off %}<span class="qc-card__off">{{ prices.off }}% {% trans "OFF" %}</span>{% elif product.is_flash_sale %}<span class="qc-card__off">{% trans "Sale" %}</span>{% endif %}
+    <form method="post" action="{% url 'cart:wishlist-toggle' %}" hx-post="{% url 'cart:wishlist-toggle' %}" hx-swap="none" class="qc-card__wishform">
+      {% csrf_token %}
+      <input type="hidden" name="product_id" value="{{ product.pk }}">
+      <button type="submit" class="qc-wish{% if wishlist_product_ids and product.pk in wishlist_product_ids %} is-active{% endif %}"
+        data-qc-wish data-product-id="{{ product.pk }}" aria-label="{% trans 'Wishlist' %}"
+        aria-pressed="{% if wishlist_product_ids and product.pk in wishlist_product_ids %}true{% else %}false{% endif %}">
+        <svg aria-hidden="true"><use href="{{ icons }}#heart"></use></svg>
+      </button>
+    </form>
+  </div>
+
+  <div class="qc-card__body">
+    <h3 class="qc-card__name"><a href="{% url 'catalog:pdp' slug=product.slug %}">{{ product.name }}</a></h3>
+    <p class="qc-card__pack">
+      {% if product.pack_size %}{{ product.pack_size }}{% elif options|length > 1 %}{% blocktrans count count=options|length %}{{ count }} option{% plural %}{{ count }} options{% endblocktrans %}{% elif options %}{{ options.0.name }}{% endif %}
+    </p>
+    <p class="qc-card__note">
+      {% if not product.any_in_stock %}<span class="qc-card__stock is-out">{% trans "Out of stock" %}</span>
+      {% elif not options and product.stock_quantity <= product.low_stock_threshold %}<span class="qc-card__stock is-low">{% blocktrans with count=product.stock_quantity %}Only {{ count }} left{% endblocktrans %}</span>
+      {% elif product.average_rating %}<span class="qc-card__rating" aria-label="{% trans 'Rating' %} {{ product.average_rating|floatformat:1 }}">&#9733; {{ product.average_rating|floatformat:1 }}{% if product.review_count %} ({{ product.review_count }}){% endif %}</span>{% endif %}
+    </p>
+    <div class="qc-card__foot">
+      <p class="qc-card__price">
+        <strong>{% money_label prices.price display_currency %}</strong>
+        {% if prices.was %}<s>{% money_label prices.was display_currency %}</s>{% endif %}
+        {% if show_free_delivery %}<span class="jm-free-delivery">{% trans "Free Delivery" %}</span>{% endif %}
+      </p>
+      {% include "catalog/partials/add_control.html" with product=product variant_id="" size="" %}
+    </div>
+  </div>
+</article>
+{% endwith %}

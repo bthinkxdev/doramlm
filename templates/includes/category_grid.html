@@ -1,0 +1,22 @@
+{% load i18n static storefront_tags %}
+{% static 'store/icons.svg' as icons %}
+{% if category_tree %}
+<section class="qc-section" id="shop-by-category">
+  <div class="container">
+    <div class="qc-section__head">
+      <h2>{{ heading|default:_("Shop by category") }}</h2>
+      <a class="qc-seeall" href="{% url 'catalog:plp' %}">{% trans "See all" %}</a>
+    </div>
+    <ul class="qc-tiles">
+      {% for category in category_tree %}
+      <li>
+        <a class="qc-tile" href="{% url 'catalog:plp-category' category_slug=category.slug %}">
+          <span class="qc-tile__art"><svg aria-hidden="true"><use href="{{ icons }}#{{ category|category_icon }}"></use></svg></span>
+          <span class="qc-tile__name">{{ category.name }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}

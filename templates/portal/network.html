@@ -1,0 +1,61 @@
+{% extends "portal/base.html" %}
+
+{% block title %}My network{% endblock %}
+
+{% block content %}
+<div class="page-title"><h1>My network</h1><a class="btn btn-outline-secondary" href="{% url 'portal:network-export' %}">Download CSV</a></div>
+
+<section class="panel">
+  <div class="copy-row">
+    <input class="form-control" value="{{ referral_link }}" readonly aria-label="Referral link">
+    <button type="button" class="btn btn-primary" data-copy="{{ referral_link }}">Copy referral link</button>
+    <button type="button" class="btn btn-outline-secondary" data-copy="{{ referral_link }}?join=1">Copy joining link</button>
+  </div>
+  {% if sponsor %}<p class="muted mt-2 mb-0">Your sponsor: {{ sponsor.name }} ({{ sponsor.member_id }})</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel__head"><h2>Referral levels</h2></div>
+  {% if levels %}
+  <table class="records">
+    <thead><tr><th>Level</th><th class="num">Members</th><th class="num">Activated</th></tr></thead>
+    <tbody>
+      {% for row in levels %}<tr><td data-label="Level">{{ row.level }}</td><td data-label="Members" class="num">{{ row.total }}</td><td data-label="Activated" class="num">{{ row.activated }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">No one has joined through you yet. Share your link to get started.</div>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel__head"><h2>Team members</h2></div>
+  <form class="filters" method="get">
+    <div><label class="form-label" for="q">Member ID</label><input class="form-control" id="q" name="q" value="{{ filters.q }}"></div>
+    <div><label class="form-label" for="level">Level</label><input class="form-control" id="level" name="level" type="number" min="1" value="{{ filters.level }}"></div>
+    <div><label class="form-label" for="activated">Activation</label>
+      <select class="form-select" id="activated" name="activated">
+        <option value="">All</option>
+        <option value="yes" {% if filters.activated == 'yes' %}selected{% endif %}>Activated</option>
+        <option value="no" {% if filters.activated == 'no' %}selected{% endif %}>Not activated</option>
+      </select></div>
+    <button class="btn btn-primary" type="submit">Apply</button>
+  </form>
+  {% if team %}
+  <table class="records">
+    <thead><tr><th>Member</th><th>Level</th><th>Sponsor</th><th>Activation</th><th>Status</th><th>Joined</th></tr></thead>
+    <tbody>
+      {% for m in team %}
+      <tr>
+        <td data-label="Member">{{ m.name }} ({{ m.member_id }})</td>
+        <td data-label="Level">{{ m.level }}</td>
+        <td data-label="Sponsor">{{ m.sponsor }}</td>
+        <td data-label="Activation"><span class="pill {% if m.activated %}pill--ok{% else %}pill--wait{% endif %}">{% if m.activated %}Activated{% else %}Not yet{% endif %}</span></td>
+        <td data-label="Status">{{ m.status }}</td>
+        <td data-label="Joined">{{ m.registered|date:"d M Y" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "portal/pager.html" %}
+  {% else %}<div class="empty">No members match.</div>{% endif %}
+</section>
+{% endblock %}

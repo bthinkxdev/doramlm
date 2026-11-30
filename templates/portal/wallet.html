@@ -1,0 +1,109 @@
+{% extends "portal/base.html" %}
+{% load money %}
+
+{% block title %}Wallets{% endblock %}
+
+{% block content %}
+<div class="page-title"><h1>Wallets</h1><a class="btn btn-outline-secondary" href="{% url 'portal:payouts' %}">Withdrawal history</a></div>
+
+<section class="panel wallet-cash" aria-labelledby="cash-heading">
+  <p class="eyebrow" id="cash-heading">Cash wallet (INR)</p>
+  <div class="stat">{{ cash.available|inr }}</div>
+  <p class="muted mb-0">available to withdraw</p>
+  <div class="grid grid--4 mt-3 mb-0">
+    <div><p class="eyebrow">Pending</p><strong>{{ cash.pending|inr }}</strong></div>
+    <div><p class="eyebrow">Reserved</p><strong>{{ cash.reserved|inr }}</strong></div>
+    <div><p class="eyebrow">Total earned</p><strong>{{ cash.total_earned|inr }}</strong></div>
+    <div><p class="eyebrow">Total withdrawn</p><strong>{{ cash.total_withdrawn|inr }}</strong></div>
+  </div>
+  {% if cash.recoverable %}<p class="mt-2 mb-0">{{ cash.recoverable|inr }} from reversed sales will be deducted from future earnings.</p>{% endif %}
+</section>
+
+<div class="grid grid--2">
+  <section class="panel">
+    <div class="panel__head"><h2>Withdraw cash</h2></div>
+    {% if problems %}
+      <div class="alert alert-warning mb-0"><strong>Before you can withdraw:</strong><ul class="mb-0">{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul></div>
+    {% elif not approved_accounts %}
+      <p class="muted mb-0">Add a bank account below. You can withdraw once it has been verified.</p>
+    {% else %}
+      <form data-api="{% url 'api:payouts' %}" data-question="Submit this withdrawal request? The amount will be reserved.">
+        <input type="hidden" name="idempotency_key" value="{{ request_key }}">
+        <div class="mb-3">
+          <label class="form-label" for="amount">Amount (₹)</label>
+          <input class="form-control" id="amount" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required data-quote="{% url 'api:payout-quote' %}" data-output="#quote">
+          <div class="form-text">Minimum {{ payout_settings.min_paise|inr }}{% if payout_settings.max_paise %}, maximum {{ payout_settings.max_paise|inr }}{% endif %}. Available {{ cash.available|inr }}.</div>
+          <div class="form-text" id="quote" aria-live="polite"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="bank_account">Pay into</label>
+          <select class="form-select" id="bank_account" name="bank_account" required>
+            {% for a in approved_accounts %}<option value="{{ a.pk }}">{{ a.bank_name }} ····{{ a.account_last4 }} ({{ a.holder_name }})</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Request withdrawal</button>
+        <p class="form-text mb-0">Requests are reviewed and paid manually. Approval does not mean the money has been sent.</p>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel__head"><h2>Bank accounts</h2></div>
+    {% for a in bank_accounts %}
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div>{{ a.bank_name }} ····{{ a.account_last4 }}<br><span class="muted">{{ a.holder_name }} · {{ a.ifsc }}</span>{% if a.rejection_reason %}<br><span class="field-error">{{ a.rejection_reason }}</span>{% endif %}</div>
+        <div class="d-flex gap-2 align-items-center">
+          <span class="pill {% if a.status == 'approved' %}pill--ok{% elif a.status == 'pending' %}pill--wait{% else %}pill--bad{% endif %}">{{ a.get_status_display }}</span>
+          <form data-api="{% url 'api:bank-account-remove' a.pk %}" data-question="Remove this bank account?"><button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form>
+        </div>
+      </div>
+    {% empty %}<p class="muted">No bank account saved.</p>{% endfor %}
+    <details>
+      <summary class="fw-semibold">Add a bank account</summary>
+      <form class="mt-3" data-api="{% url 'api:bank-accounts' %}">
+        <div class="mb-2"><label class="form-label" for="holder_name">Account holder</label><input class="form-control" id="holder_name" name="holder_name" required maxlength="150"></div>
+        <div class="mb-2"><label class="form-label" for="bank_name">Bank name</label><input class="form-control" id="bank_name" name="bank_name" required maxlength="120"></div>
+        <div class="mb-2"><label class="form-label" for="account_number">Account number</label><input class="form-control" id="account_number" name="account_number" inputmode="numeric" autocomplete="off" required></div>
+        <div class="mb-3"><label class="form-label" for="ifsc">IFSC code</label><input class="form-control text-uppercase" id="ifsc" name="ifsc" maxlength="11" required></div>
+        <button class="btn btn-primary" type="submit">Save for verification</button>
+      </form>
+    </details>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel__head"><h2>Cash statement</h2></div>
+  {% if page_obj.object_list %}
+  <table class="records">
+    <thead><tr><th>Date</th><th>Description</th><th>Balance</th><th>Movement</th><th class="num">Amount</th><th class="num">After</th></tr></thead>
+    <tbody>
+      {% for line in page_obj.object_list %}
+      <tr>
+        <td data-label="Date">{{ line.entry.created_at|date:"d M Y, H:i" }}</td>
+        <td data-label="Description">{{ line.entry.description }}</td>
+        <td data-label="Balance">{{ line.account.get_kind_display }}</td>
+        <td data-label="Movement">{% if line.account.kind == 'member_recoverable' %}{% if line.direction == 'D' %}Owed{% else %}Repaid{% endif %}{% elif line.direction == 'C' %}Added{% else %}Taken out{% endif %}</td>
+        <td data-label="Amount" class="num">{{ line.amount_paise|inr }}</td>
+        <td data-label="After" class="num">{{ line.balance_after_paise|inr }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "portal/pager.html" %}
+  {% else %}<div class="empty">No cash transactions yet.</div>{% endif %}
+</section>
+
+<section class="panel wallet-token" aria-labelledby="token-heading">
+  <p class="eyebrow" id="token-heading">Token wallet</p>
+  <div class="stat">{{ tokens.available }}</div>
+  <p class="muted">Reserved {{ tokens.reserved }} · Earned {{ tokens.earned }} · Redeemed {{ tokens.redeemed }} · Expired {{ tokens.expired }}</p>
+  <p>Tokens can be redeemed on eligible products at checkout. They cannot be transferred or exchanged for cash.</p>
+  <a class="btn btn-outline-secondary mb-3" href="{% url 'catalog:plp' %}">Shop eligible products</a>
+  {% if token_entries %}
+  <table class="records">
+    <thead><tr><th>Date</th><th>Description</th><th class="num">Available</th><th class="num">Reserved</th><th>Expires</th></tr></thead>
+    <tbody>{% for e in token_entries %}<tr><td data-label="Date">{{ e.created_at|date:"d M Y" }}</td><td data-label="Description">{{ e.description }}</td><td data-label="Available" class="num">{{ e.available_delta }}</td><td data-label="Reserved" class="num">{{ e.reserved_delta }}</td><td data-label="Expires">{{ e.expires_at|date:"d M Y"|default:"Never" }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted mb-0">No token activity yet.</p>{% endif %}
+</section>
+{% endblock %}

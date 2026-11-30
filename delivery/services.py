@@ -1,0 +1,5 @@
+"""Write operations and business rules for the delivery app."""
+
+from __future__ import annotations
+
+

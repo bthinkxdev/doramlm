@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% load i18n static storefront_tags %}
+
+{% block extra_head %}
+{{ block.super }}
+<script type="application/ld+json">{{ product_json_ld }}</script>
+{% endblock %}
+
+{% block content %}
+<div class="container page-container product-detail jm-page jm-pdp" data-product-id="{{ product.pk }}">
+  <nav aria-label="breadcrumb" class="jm-breadcrumb mb-2 mb-md-3">
+    <ol class="breadcrumb small mb-0">
+      <li class="breadcrumb-item"><a href="{% url 'catalog:plp' %}">{% trans "Shop" %}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog:plp-category' category_slug=product.category.slug %}">{{ product.category.name }}</a></li>
+      <li class="breadcrumb-item active d-none d-md-inline" aria-current="page">{{ product.name|truncatechars:40 }}</li>
+    </ol>
+  </nav>
+
+  <div class="row g-3 g-lg-5 jm-pdp__hero">
+    <div class="col-lg-6">
+      {% include "catalog/partials/pdp_gallery.html" %}
+    </div>
+
+    <div class="col-lg-6 jm-pdp-buybox pdp-info">
+      <p class="jm-pdp-buybox__meta pdp-meta">
+        {{ product.category.name }}{% if product.brand %} · {{ product.brand.name }}{% endif %}
+      </p>
+      <h1 class="jm-pdp-buybox__title">{{ product.name }}</h1>
+      {% if product.pack_size %}<p class="qc-pdp-pack">{{ product.pack_size }}</p>{% endif %}
+
+      <div class="jm-pdp-buybox__price-row">
+        <div class="jm-pdp-buybox__price-group">
+          <p class="pdp-price jm-pdp-buybox__price" id="pdp-price">
+            {% if price_data.is_flash_sale == "true" %}
+            <span class="was" id="pdp-price-original">{% money_label price_data.original_price display_currency %}</span>
+            {% elif price_data.has_mrp_discount == "true" %}
+            <span class="was" id="pdp-price-mrp" style="text-decoration: line-through; margin-right: 8px;">{% money_label price_data.mrp display_currency %}</span>
+            {% else %}
+            <span class="was" id="pdp-price-mrp" style="text-decoration: line-through; margin-right: 8px; display: none;"></span>
+            {% endif %}
+            <span id="pdp-price-value">{% money_label price_data.price display_currency %}</span>
+          </p>
+          <span class="jm-free-delivery">{% trans "Free Delivery" %}</span>
+        </div>
+        <p class="jm-pdp-buybox__stock {% if not price_data.is_in_stock %}is-out{% elif price_data.stock_quantity <= price_data.low_stock_threshold %}is-low{% else %}is-in{% endif %}"
+          id="pdp-stock-text">
+          {% if not price_data.is_in_stock %}
+          {% trans "Out of stock" %}
+          {% elif price_data.stock_quantity <= price_data.low_stock_threshold %}
+          Only {{ price_data.stock_quantity }} left
+          {% else %}
+          {% trans "In stock" %}
+          {% endif %}
+        </p>
+      </div>
+
+      <div class="jm-pdp-buybox__options">
+
+        {% if product.variant_list %}
+        <div class="jm-pdp-field mb-3">
+          <div class="d-flex justify-content-between align-items-end mb-2">
+            <span class="jm-pdp-field__label mb-0">{% if product.variant_list.0.variant_type == "packaging" %}{% trans "Pack size" %}{% else %}{% trans "Options" %}{% endif %}</span>
+            {% if product.size_chart and product.size_chart.is_active %}
+            <a href="#" data-bs-toggle="modal" data-bs-target="#sizeGuideModal" class="text-decoration-none text-dark small" style="font-weight: 500; text-underline-offset: 4px; text-decoration: underline !important;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="bi bi-grid me-1" viewBox="0 0 16 16" style="margin-top: -2px;">
+                <path d="M5 1v8H1V1h4zM1 0a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V1a1 1 0 0 0-1-1H1zm13 2v5H9V2h5zM9 1a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H9zM5 11v4H1v-4h4zM1 10a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1H1zm13 2v2H9v-2h5zM9 11a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H9z"/>
+              </svg>
+              {% trans "Size Guide" %}
+            </a>
+            {% endif %}
+          </div>
+          <div class="d-flex flex-wrap gap-2" id="variant-select-group"
+            data-price-url="{% url 'catalog:variant-price' product_id=product.pk %}"
+            data-currency-symbol="{{ display_currency.symbol }}">
+            {% for v in product.variant_list %}
+            <input type="radio" class="btn-check variant-radio" name="variant_option" id="variant_{{ v.pk }}"
+              value="{{ v.pk }}" data-stock="{{ v.stock_quantity }}" autocomplete="off" {% if v.pk == selected_variant_id %}checked{% endif %}>
+            <label class="btn btn-outline-dark rounded-pill px-4 position-relative overflow-hidden"
+              for="variant_{{ v.pk }}" {% if v.stock_quantity <= 0 %}style="color: #adb5bd; border-color: #dee2e6;" {% endif %}>
+              {{ v.name }}
+              {% if v.stock_quantity <= 0 %} <span
+                style="position: absolute; width: 150%; height: 1px; background: currentColor; top: 50%; left: -25%; transform: rotate(-20deg); opacity: 0.5;">
+                </span>
+                {% endif %}
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+
+      </div>
+
+      <div id="purchase-actions-wrap" class="qc-buy">
+        <div class="qc-buy__add" data-pdp-control>
+          {% include "catalog/partials/add_control.html" with product=product variant_id=selected_variant_id size="lg" %}
+        </div>
+        <form id="buy-now-form" method="post" action="{% url 'cart:add' %}" class="qc-buy__now" hx-post="{% url 'cart:add' %}" hx-swap="none">
+          {% csrf_token %}
+          <input type="hidden" name="product_id" value="{{ product.pk }}">
+          <input type="hidden" name="quantity" value="1">
+          <input type="hidden" name="variant_id" class="pdp-variant-id-input" value="{{ selected_variant_id }}">
+          <button type="submit" name="buy_now" value="true" class="btn btn-outline-nx w-100" {% if not price_data.is_in_stock %}disabled{% endif %}>{% trans "Buy Now" %}</button>
+        </form>
+        <form method="post" action="{% url 'cart:wishlist-toggle' %}" class="jm-pdp-wish" hx-post="{% url 'cart:wishlist-toggle' %}" hx-swap="none">
+          {% csrf_token %}
+          <input type="hidden" name="product_id" value="{{ product.pk }}">
+          <button type="submit" class="jm-pdp-wish__btn jm-wish-btn {% if is_in_wishlist %}is-active{% endif %}"
+            aria-label="{% trans 'Wishlist' %}" aria-pressed="{% if is_in_wishlist %}true{% else %}false{% endif %}"
+            data-jm-wish-btn data-product-id="{{ product.pk }}">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="{% if is_in_wishlist %}currentColor{% else %}none{% endif %}" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {# Phones: the price and ADD stay within reach once the buy box scrolls away. #}
+  <div class="qc-pdp-bar" data-pdp-bar aria-hidden="true">
+    <div class="qc-pdp-bar__text">
+      <span class="qc-pdp-bar__name">{{ product.name }}</span>
+      <span><strong id="pdp-sticky-price">{% money_label price_data.price display_currency %}</strong>
+        <small id="pdp-sticky-variant-name">{% if target_variant %}{{ target_variant.name }}{% else %}{{ product.pack_size }}{% endif %}</small></span>
+    </div>
+    <div data-pdp-control>
+      {% include "catalog/partials/add_control.html" with product=product variant_id=selected_variant_id size="lg" %}
+    </div>
+  </div>
+
+  {% if product.specifications.all %}
+  <section class="jm-pdp-section mt-4 mt-lg-5 pt-4 border-top">
+    <div class="row g-4">
+      <div class="col-12">
+        <div class="accordion" id="productSpecsAccordion">
+          {% for spec in product.specifications.all %}
+          <div class="accordion-item mb-2 border rounded-3 overflow-hidden" style="background-color: #fafafa;">
+            <h2 class="accordion-header" id="headingSpec{{ forloop.counter }}">
+              <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse"
+                data-bs-target="#collapseSpec{{ forloop.counter }}" aria-expanded="false"
+                aria-controls="collapseSpec{{ forloop.counter }}"
+                style="background-color: transparent; box-shadow: none;">
+                {{ spec.name }}
+              </button>
+            </h2>
+            <div id="collapseSpec{{ forloop.counter }}" class="accordion-collapse collapse"
+              aria-labelledby="headingSpec{{ forloop.counter }}">
+              <div class="accordion-body text-muted pt-0 pb-3">
+                {{ spec.value|linebreaksbr }}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="jm-pdp-section mt-4 mt-lg-5 pt-4 border-top" id="reviews">
+    <div
+      class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3">
+      <h2 class="section-title h5 mb-0">{% trans "Reviews" %}</h2>
+      {% if has_delivered_order %}
+      <p class="text-muted small mb-0">
+        {% trans "You can review this product from your" %}
+        <a href="{% url 'orders:list' %}" class="text-decoration-underline">{% trans "Order History" %}</a>.
+      </p>
+      {% endif %}
+    </div>
+
+    {% for review in product.approved_reviews %}
+    <div class="jm-pdp-review">
+      <div class="jm-pdp-review__head">
+        <div>
+          <strong>{{ review.title }}</strong>
+          <span class="jm-pdp-review__meta">
+            {{ review.customer.user.get_full_name|default:review.customer.user.username|default:"Customer" }}
+            · {{ review.created_at|date:"M d, Y" }}
+          </span>
+        </div>
+        <span class="jm-pdp-review__rating">★ {{ review.rating }}</span>
+      </div>
+      <p class="jm-pdp-review__body">{{ review.body }}</p>
+    </div>
+    {% empty %}
+    <p class="text-muted small mb-0">{% trans "No reviews yet." %}</p>
+    {% endfor %}
+  </section>
+
+  {% if related_products %}
+  <section class="jm-pdp-section mt-4 mt-lg-5 pt-4 border-top">
+    <h2 class="section-title h5 mb-3">{% trans "Related Products" %}</h2>
+    <div class="qc-grid" role="list">
+      {% for related_product in related_products %}
+      <div role="listitem">
+        {% include "catalog/partials/product_card.html" with product=related_product show_free_delivery=True %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+  {% if product.size_chart and product.size_chart.is_active %}
+  <div class="modal fade" id="sizeGuideModal" tabindex="-1" aria-labelledby="sizeGuideModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header border-bottom-0 pb-0">
+          <h5 class="modal-title fs-4 fw-bold" id="sizeGuideModalLabel">{% trans "Size Guide" %}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <style>
+            .size-chart-content {
+              font-size: 0.95rem;
+              color: #334155;
+            }
+            .size-chart-content table {
+              width: 100%;
+              border-collapse: separate;
+              border-spacing: 0;
+              margin-bottom: 1.5rem;
+              background-color: #fff;
+              border-radius: 12px;
+              overflow: hidden;
+              box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+              border: 1px solid #e5eae6;
+            }
+            .size-chart-content table th,
+            .size-chart-content table td {
+              padding: 14px 16px;
+              text-align: center;
+              border-bottom: 1px solid #f5f7f5;
+            }
+            .size-chart-content table td:not(:last-child),
+            .size-chart-content table th:not(:last-child) {
+              border-right: 1px solid #f5f7f5;
+            }
+            .size-chart-content table th,
+            .size-chart-content table tr:first-child td {
+              background-color: #f8faf8;
+              font-weight: 600;
+              text-transform: uppercase;
+              font-size: 0.75rem;
+              letter-spacing: 0.05em;
+              color: #475569;
+            }
+            .size-chart-content table tr:last-child td {
+              border-bottom: none;
+            }
+            .size-chart-content table tbody tr {
+              transition: background-color 0.15s ease;
+            }
+            .size-chart-content table tbody tr:hover {
+              background-color: #f8faf8;
+            }
+          </style>
+
+          {% if product.size_chart.image %}
+            <div class="text-center mb-4">
+              <img src="{{ product.size_chart.image.url }}" alt="{% trans 'Size Guide' %}" class="img-fluid rounded w-100" style="max-height: 70vh; object-fit: contain;">
+            </div>
+          {% endif %}
+          
+          {% if product.size_chart.content_html %}
+            <div class="size-chart-content table-responsive">
+              {{ product.size_chart.content_html|safe }}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ csp_nonce }}" src="{% static 'js/pdp.js' %}" defer></script>
+{% endblock %}

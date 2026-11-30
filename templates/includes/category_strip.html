@@ -1,0 +1,23 @@
+{% load i18n static storefront_tags %}
+{% static 'store/icons.svg' as icons %}
+<nav class="qc-strip" aria-label="{% trans 'Categories' %}">
+  <ul class="container qc-strip__list">
+    <li>
+      <a class="qc-strip__item{% if request.resolver_match.url_name == 'homepage' %} is-active{% endif %}" href="{% url 'cms:homepage' %}">
+        <svg aria-hidden="true"><use href="{{ icons }}#home"></use></svg><span>{% trans "Home" %}</span>
+      </a>
+    </li>
+    <li>
+      <a class="qc-strip__item" href="{% url 'catalog:plp' %}">
+        <svg aria-hidden="true"><use href="{{ icons }}#grid"></use></svg><span>{% trans "All" %}</span>
+      </a>
+    </li>
+    {% for category in category_tree %}
+    <li>
+      <a class="qc-strip__item" href="{% url 'catalog:plp-category' category_slug=category.slug %}">
+        <svg aria-hidden="true"><use href="{{ icons }}#{{ category|category_icon }}"></use></svg><span>{{ category.name }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>

@@ -1,0 +1,63 @@
+{% load i18n static storefront_tags %}
+{% static 'store/icons.svg' as icons %}
+{# Category drawer for phones. #}
+<div class="offcanvas offcanvas-bottom qc-drawer" tabindex="-1" id="qc-categories" aria-labelledby="qc-categories-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title h5" id="qc-categories-title">{% trans "Categories" %}</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{% trans 'Close' %}"></button>
+  </div>
+  <div class="offcanvas-body">
+    <ul class="qc-tiles">
+      {% for category in category_tree %}
+      <li>
+        <a class="qc-tile" href="{% url 'catalog:plp-category' category_slug=category.slug %}">
+          <span class="qc-tile__art"><svg aria-hidden="true"><use href="{{ icons }}#{{ category|category_icon }}"></use></svg></span>
+          <span class="qc-tile__name">{{ category.name }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    <a class="btn btn-nx w-100" href="{% url 'catalog:plp' %}">{% trans "All products" %}</a>
+  </div>
+</div>
+
+{# Pick a pack when a product comes in several. Rows are filled in by store.js. #}
+<div class="modal fade qc-modal" id="qc-sheet" tabindex="-1" aria-labelledby="qc-sheet-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6" id="qc-sheet-title"></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="qc-options" data-symbol="{{ display_currency.symbol }}" data-rate="{{ display_currency.exchange_rate_to_base }}"
+          data-add="{% trans 'ADD' %}" data-out="{% trans 'Sold out' %}" data-less="{% trans 'Remove one' %}" data-more="{% trans 'Add one' %}"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# Where to deliver: remembered in this browser and used to fill in the checkout. #}
+<div class="modal fade qc-modal" id="qc-pin" tabindex="-1" aria-labelledby="qc-pin-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6" id="qc-pin-title">{% trans "Where should we deliver?" %}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+      </div>
+      <div class="modal-body">
+        <form data-qc-pin-form novalidate data-invalid="{% trans 'Enter a 6 digit PIN code.' %}" data-label="{% trans 'Set your PIN code' %}">
+          <label class="form-label" for="qc-pin-input">{% trans "PIN code" %}</label>
+          <div class="d-flex gap-2">
+            <input class="form-control" id="qc-pin-input" inputmode="numeric" maxlength="6" autocomplete="postal-code" pattern="[1-9][0-9]{5}">
+            <button type="submit" class="btn btn-nx">{% trans "Save" %}</button>
+          </div>
+          <p class="small text-danger mt-2 mb-0" data-qc-pin-error role="alert" hidden></p>
+          <p class="small text-muted mt-2 mb-0">{% trans "We use it to fill in your address at checkout." %}</p>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="qc-toast" data-qc-toast role="alert" hidden></div>

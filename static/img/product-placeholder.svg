@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="No product picture yet">
+  <rect width="400" height="400" fill="#f4f6f8"/>
+  <g fill="none" stroke="#b4bcc2" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M110 170h180l-18 106a18 18 0 0 1-18 15H146a18 18 0 0 1-18-15z"/>
+    <path d="m155 170 30-55M245 170l-30-55M165 210v40M200 210v40M235 210v40"/>
+  </g>
+</svg>

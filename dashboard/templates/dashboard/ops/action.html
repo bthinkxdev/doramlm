@@ -1,0 +1,19 @@
+{% if action.collapsed %}<details class="ops-action"><summary class="btn btn-outline-secondary">{{ action.title }}</summary>{% endif %}
+<form method="post" action="{{ action.url }}" class="ops-form{% if not action.form %} ops-form--inline{% endif %}"{% if action.multipart %} enctype="multipart/form-data"{% endif %}{% if action.confirm %} data-confirm="{{ action.confirm }}"{% endif %}>
+  {% csrf_token %}
+  {% for name, value in action.hidden.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% if action.title and not action.collapsed %}<h3 class="h6">{{ action.title }}</h3>{% endif %}
+  {% if action.help %}<p class="text-muted small">{{ action.help }}</p>{% endif %}
+  {% if action.form %}
+    {% for field in action.form %}
+      {% if field.is_hidden %}{{ field }}{% elif field.field.widget.input_type == "checkbox" %}
+        <div class="form-check mb-2">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+        {% if field.help_text %}<div class="form-text mb-2">{{ field.help_text }}</div>{% endif %}
+      {% else %}
+        <div class="mb-2"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}</div>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+  <button type="submit" class="btn btn-{{ action.style }}">{{ action.submit }}</button>
+</form>
+{% if action.collapsed %}</details>{% endif %}

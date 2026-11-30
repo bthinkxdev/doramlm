@@ -1,0 +1,28 @@
+[Unit]
+Description=Dora LLM web application (Gunicorn)
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+User=dora
+Group=www-data
+WorkingDirectory=/srv/dora/app
+EnvironmentFile=/etc/dora/dora.env
+Environment=DJANGO_SETTINGS_MODULE=config.settings.prod
+RuntimeDirectory=dora
+RuntimeDirectoryMode=0750
+UMask=0007
+ExecStart=/srv/dora/venv/bin/gunicorn -c deploy/gunicorn/gunicorn.conf.py config.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=35
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/dora/data
+
+[Install]
+WantedBy=multi-user.target
