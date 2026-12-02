@@ -7,10 +7,10 @@
   --jm-accent-soft: #e3efe9;
   --jm-surface: #f5f7f5;
   --jm-slate: #5f6b65;
-  --jm-muted: #93a29a;
+  --jm-muted: #5f6b65;  /* 5.5:1 on white */
   --jm-border: #e5eae6;
   --jm-border-light: #f5f7f5;
-  --jm-success: #059669;
+  --jm-success: #047857;
   --jm-space: 8px;
   --jm-header-sticky-offset: 56px;
   --jm-radius: 10px;
@@ -722,19 +722,30 @@ body.mobile-search-open {
   transition: opacity 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* The dot is small; the button around it is a comfortable 24px target. */
 .carousel-indicators [data-bs-target] {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.carousel-indicators [data-bs-target]::before {
+  content: "";
   width: 8px;
   height: 8px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.5);
-  border: none;
+  border-radius: var(--nx-radius-pill);
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
   transition: width var(--nx-transition), background var(--nx-transition);
 }
 
-.carousel-indicators .active {
+.carousel-indicators .active::before {
   background: #fff;
   width: 22px;
-  border-radius: var(--nx-radius-pill);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1507,7 +1518,7 @@ body.mobile-search-open {
 }
 
 .site-footer h5,
-.site-footer h6 {
+.site-footer h2 {
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--nx-text);
@@ -2590,13 +2601,11 @@ body.mobile-search-open .jm-wa-float {
   background: none;
   padding: 0;
   color: var(--jm-success);
-  font-size: 0.4rem;
+  font-size: 0.6875rem;
   overflow: visible;
   padding-left: 3px;
   font-weight: 700;
-  letter-spacing: 0.02em;
   line-height: 1.2;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -2608,7 +2617,7 @@ body.mobile-search-open .jm-wa-float {
 }
 
 .jm-pdp-buybox__price-group .jm-free-delivery {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 0.18rem 0.5rem;
 }
 
@@ -2796,7 +2805,7 @@ body.mobile-search-open .jm-wa-float {
   background: #fff;
 }
 
-.jm-footer h6 {
+.jm-footer h2 {
   color: #fff !important;
   font-size: 0.8125rem;
   font-weight: 700;
@@ -2816,7 +2825,7 @@ body.mobile-search-open .jm-wa-float {
 }
 
 .jm-footer .footer-copy {
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.66);
   border-top-color: rgba(255, 255, 255, 0.1);
   margin-top: 2.5rem;
   padding-top: 1.25rem;
@@ -2852,6 +2861,8 @@ body.mobile-search-open .jm-wa-float {
 }
 
 .jm-locations__body a {
+  display: inline-block;
+  min-height: 24px;
   color: inherit;
   text-decoration: none;
   font-weight: 600;
@@ -2883,6 +2894,12 @@ body.mobile-search-open .jm-wa-float {
 
 .jm-locations--compact .jm-locations__body a:hover {
   color: #fff;
+}
+
+/* Contact details of the grievance officer: tall enough to tap. */
+#grievance a {
+  display: inline-block;
+  min-height: 24px;
 }
 
 .jm-footer__social {
@@ -3057,7 +3074,7 @@ body.mobile-search-open .jm-wa-float {
     grid-column: 1 / -1;
   }
 
-  .jm-footer h6 {
+  .jm-footer h2 {
     font-size: 0.72rem;
     margin-bottom: 0.55rem;
   }

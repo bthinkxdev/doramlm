@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from django.db import transaction
@@ -9,6 +10,8 @@ from django.utils import timezone
 
 from recurring.models import RecurrenceFrequency, RecurrenceStatus, RecurringSchedule
 from recurring.registry import get_recurrence_handler
+
+logger = logging.getLogger(__name__)
 
 
 def _advance_next_run_date(*, schedule: RecurringSchedule) -> None:
@@ -48,5 +51,9 @@ def process_due_schedules() -> list[object]:
     )
     results: list[object] = []
     for schedule in schedules:
-        results.append(execute_recurrence(schedule=schedule))
+        # Each cycle is its own transaction: one that cannot run must not stop the others.
+        try:
+            results.append(execute_recurrence(schedule=schedule))
+        except Exception:  # noqa: BLE001 - recorded with its traceback for the operator
+            logger.exception("Recurring schedule %s could not run", schedule.pk)
     return results

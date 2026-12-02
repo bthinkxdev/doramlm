@@ -1,0 +1,10 @@
+{% extends "accounts/auth_layout.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Please wait" %} | {{ brand_name }}{% endblock %}
+{% block heading %}{% trans "Please wait" %}{% endblock %}
+
+{% block card %}
+<p role="alert">{{ message }}</p>
+<a class="btn btn-primary" href="{% url 'home' %}">{% trans "Back to the start page" %}</a>
+{% endblock %}

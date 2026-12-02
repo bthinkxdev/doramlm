@@ -163,7 +163,7 @@
     <div class="col-12 col-xl-8">
       <div class="card mb-3">
         <div class="card-header panel-header">
-          <h3 class="panel-title">Product details</h3>
+          <h2 class="panel-title">Product details</h2>
         </div>
         <div class="card-body">
           <div class="row">
@@ -179,6 +179,8 @@
             <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.mrp %}</div>
             <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.purchase_price %}</div>
             <div class="col-md-3">{% include "dashboard/partials/_field.html" with field=form.color %}</div>
+            <div class="col-md-4">{% include "dashboard/partials/_field.html" with field=form.country_of_origin %}</div>
+            <div class="col-md-8">{% include "dashboard/partials/_field.html" with field=form.manufacturer_details %}</div>
           </div>
         </div>
       </div>
@@ -186,7 +188,7 @@
       <div class="card mb-3" data-formset="variants">
         <div class="card-header panel-header">
           <div>
-            <h3 class="panel-title">Variants</h3>
+            <h2 class="panel-title">Variants</h2>
             <p class="panel-sub">Size or packaging options with their own price &amp; stock</p>
           </div>
           <button type="button" class="btn btn-sm btn-outline-primary" data-formset-add><i
@@ -267,7 +269,7 @@
                     {% if vform.instance.pk %}
                     <div class="d-none">{{ vform.DELETE }}</div>
                     {% endif %}
-                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" data-row-remove title="Remove Variant">
+                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" aria-label="Remove this row" data-row-remove title="Remove Variant">
                       <i class="ti ti-trash"></i>
                     </button>
                   </td>
@@ -292,7 +294,7 @@
               <td>{{ variants.empty_form.stock_quantity }}</td>
               <td>{{ variants.empty_form.low_stock_threshold }}</td>
               <td class="text-center">{{ variants.empty_form.is_default }}</td>
-              <td class="text-center"><button type="button" class="btn btn-icon btn-sm btn-light text-danger"
+              <td class="text-center"><button type="button" class="btn btn-icon btn-sm btn-light text-danger" aria-label="Remove this row"
                   data-row-remove><i class="ti ti-trash"></i></button></td>
             </tr>
           </template>
@@ -302,7 +304,7 @@
       <div class="card mb-3" data-formset="images">
         <div class="card-header panel-header">
           <div>
-            <h3 class="panel-title">Images</h3>
+            <h2 class="panel-title">Images</h2>
             <p class="panel-sub">Mark one image as primary for cards and rails</p>
           </div>
           <button type="button" class="btn btn-sm btn-outline-primary" data-formset-add><i
@@ -355,7 +357,7 @@
                     {% if iform.instance.pk %}
                     <label class="form-check d-inline-flex m-0" title="Delete on save">{{ iform.DELETE }}</label>
                     {% else %}
-                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" data-row-remove><i
+                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" aria-label="Remove this row" data-row-remove><i
                         class="ti ti-trash"></i></button>
                     {% endif %}
                   </td>
@@ -372,7 +374,7 @@
               <td>{{ images.empty_form.alt_text }}</td>
               <td>{{ images.empty_form.display_order }}</td>
               <td class="text-center">{{ images.empty_form.is_primary }}</td>
-              <td class="text-center"><button type="button" class="btn btn-icon btn-sm btn-light text-danger"
+              <td class="text-center"><button type="button" class="btn btn-icon btn-sm btn-light text-danger" aria-label="Remove this row"
                   data-row-remove><i class="ti ti-trash"></i></button></td>
             </tr>
           </template>
@@ -382,7 +384,7 @@
       <div class="card mb-3" data-formset="specifications">
         <div class="card-header panel-header">
           <div>
-            <h3 class="panel-title">Specifications</h3>
+            <h2 class="panel-title">Specifications</h2>
             <p class="panel-sub">Technical details and attributes of the product (e.g. Dimensions, Weight)</p>
           </div>
           <button type="button" class="btn btn-sm btn-outline-primary" data-formset-add><i
@@ -427,7 +429,7 @@
                     {% endif %}
                   </td>
                   <td class="text-center">
-                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" data-row-remove
+                    <button type="button" class="btn btn-icon btn-sm btn-light text-danger" aria-label="Remove this row" data-row-remove
                       title="Remove Specification">
                       <i class="ti ti-trash"></i>
                     </button>
@@ -447,7 +449,7 @@
               <td>{{ specifications.empty_form.value }}</td>
               <td>{{ specifications.empty_form.display_order }}</td>
               <td class="text-center">
-                <button type="button" class="btn btn-icon btn-sm btn-light text-danger" data-row-remove>
+                <button type="button" class="btn btn-icon btn-sm btn-light text-danger" aria-label="Remove this row" data-row-remove>
                   <i class="ti ti-trash"></i>
                 </button>
               </td>
@@ -460,7 +462,7 @@
       <div class="card mb-3">
         <div class="card-header panel-header">
           <div>
-            <h3 class="panel-title">Shipping &mdash; package dimensions</h3>
+            <h2 class="panel-title">Shipping &mdash; package dimensions</h2>
             <p class="panel-sub">Default packed weight &amp; size used to book the courier for this product.</p>
           </div>
         </div>
@@ -486,7 +488,7 @@
 
         <div class="card mb-3">
           <div class="card-header panel-header">
-            <h3 class="panel-title">Status &amp; visibility</h3>
+            <h2 class="panel-title">Status &amp; visibility</h2>
           </div>
           <div class="card-body">
             {% include "dashboard/partials/_field.html" with field=form.is_active %}
@@ -498,7 +500,7 @@
 
         <div class="card mb-3">
           <div class="card-header panel-header">
-            <h3 class="panel-title">Search engine listing</h3>
+            <h2 class="panel-title">Search engine listing</h2>
           </div>
           <div class="card-body">
             {% include "dashboard/partials/_field.html" with field=form.meta_title %}
@@ -509,7 +511,7 @@
 
         <div class="card mb-3" id="main-inventory-card">
           <div class="card-header panel-header">
-            <h3 class="panel-title">Inventory</h3>
+            <h2 class="panel-title">Inventory</h2>
           </div>
           <div class="card-body">
             {% include "dashboard/partials/_field.html" with field=form.stock_quantity %}

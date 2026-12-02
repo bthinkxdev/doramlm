@@ -22,6 +22,7 @@ from checkout.exceptions import CheckoutSessionError
 from checkout.services import create_checkout_session, place_order, token_quote, update_checkout_session
 from accounts.models import Address
 from catalog.exceptions import InsufficientStockError
+from core.decorators import TOO_MANY_REQUESTS, rate_limit
 from core.exceptions import BusinessError
 from core.money import to_paise
 from marketing.exceptions import InvalidCouponError
@@ -37,6 +38,16 @@ from payments.registry import available_gateways
 from payments.services import process_payment, verify_checkout_return
 
 logger = logging.getLogger(__name__)
+
+_FIELD_LIMITS = {
+    "guest_name": 150,
+    "guest_email": 254,
+    "guest_phone": 20,
+    "guest_address_line1": 255,
+    "guest_address_line2": 255,
+    "guest_city": 120,
+    "guest_state": 120,
+}
 
 
 def _checkout_errors(request: HttpRequest, message: str) -> HttpResponse:
@@ -234,6 +245,8 @@ def checkout_view(request: HttpRequest) -> HttpResponse:
 
 
 @require_http_methods(["POST"])
+# Generous because many customers share one mobile network address; it stops scripted orders.
+@rate_limit("place-order", limit=60, window=600)
 def checkout_place_order_view(request: HttpRequest) -> HttpResponse:
     """Place order and process payment in one HTMX step."""
     form = CheckoutPaymentForm(request.POST)
@@ -347,6 +360,11 @@ def checkout_place_order_view(request: HttpRequest) -> HttpResponse:
         elif not normalize_pincode(guest_pincode):
             errors["guest_pincode"] = [PINCODE_ERROR]
 
+    for field, limit in _FIELD_LIMITS.items():
+        # Longer values would not fit the database.
+        if len(request.POST.get(field, "").strip()) > limit:
+            errors[field] = [f"Use at most {limit} characters."]
+
     if errors:
         return render(
             request,
@@ -354,12 +372,15 @@ def checkout_place_order_view(request: HttpRequest) -> HttpResponse:
             {"errors": errors},
             status=200,
         )
+    guest_phone = normalize_indian_mobile(guest_phone)
 
     contact = None
     if profile:
-        if guest_phone and profile.phone != guest_phone:
+        if profile.phone != guest_phone:
+            # A number typed at checkout has not been proved to be theirs.
             profile.phone = guest_phone
-            profile.save(update_fields=["phone", "updated_at"])
+            profile.phone_verified = False
+            profile.save(update_fields=["phone", "phone_verified", "updated_at"])
         if guest_name:
             first_name, _, last_name = guest_name.partition(" ")
             if (profile.user.first_name, profile.user.last_name) != (first_name, last_name):
@@ -592,7 +613,15 @@ def razorpay_callback_view(request: HttpRequest) -> HttpResponse:
     return redirect("checkout:checkout")
 
 
+def _coupon_refused(request: HttpRequest) -> HttpResponse:
+    from django.contrib import messages
+
+    messages.error(request, TOO_MANY_REQUESTS)
+    return redirect("checkout:checkout")
+
+
 @require_POST
+@rate_limit("coupon", limit=60, window=600, on_refuse=_coupon_refused)
 def checkout_coupon_apply_view(request: HttpRequest) -> HttpResponse:
     """Validate and apply a coupon code from checkout."""
     from cart.forms import CartCouponForm

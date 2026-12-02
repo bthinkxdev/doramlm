@@ -10,6 +10,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from core.money import format_inr, to_paise
+from members.photos import photo_url
 
 
 def money(paise: int) -> dict:
@@ -48,6 +49,10 @@ class KycInput(serializers.Serializer):
     document = serializers.FileField()
 
 
+class PhotoInput(serializers.Serializer):
+    photo = serializers.FileField()
+
+
 class BankAccountInput(serializers.Serializer):
     holder_name = serializers.CharField(max_length=150)
     bank_name = serializers.CharField(max_length=120)
@@ -57,7 +62,7 @@ class BankAccountInput(serializers.Serializer):
 
 class PayoutInput(serializers.Serializer):
     amount = RupeeField()
-    bank_account = serializers.IntegerField()
+    bank_account = serializers.IntegerField(min_value=1, max_value=2**62)
     idempotency_key = serializers.CharField(max_length=64)
 
 
@@ -78,6 +83,7 @@ def member_profile(member) -> dict:
         "email": member.email,
         "mobile": member.mobile,
         "referral_code": member.referral_code,
+        "photo": photo_url(member),
         "status": member.status,
         "activated": member.is_activated,
         "email_verified": member.email_verified_at is not None,

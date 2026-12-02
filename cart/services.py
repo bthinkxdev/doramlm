@@ -14,6 +14,7 @@ from cart.selectors import get_cart_for_request, get_cart_summary
 from catalog.models import Product, ProductVariant
 from catalog.selectors import get_variant_price
 from core.selectors import get_default_currency
+from core.sessions import live_session_key
 from marketing.services import validate_coupon_for_cart
 
 
@@ -36,8 +37,7 @@ def get_or_create_cart(*, request: HttpRequest) -> Cart:
 
     Authenticated customers receive a profile-linked cart; guests use session_key.
     """
-    if not request.session.session_key:
-        request.session.create()
+    session_key = live_session_key(request)
 
     existing = get_cart_for_request(request=request)
     if existing:
@@ -55,7 +55,7 @@ def get_or_create_cart(*, request: HttpRequest) -> Cart:
             currency=currency,
         )
     cart = Cart.objects.create(
-        session_key=request.session.session_key,
+        session_key=session_key,
         currency=currency,
     )
     request.session["guest_cart_id"] = cart.pk

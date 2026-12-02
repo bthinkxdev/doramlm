@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import PermissionDenied
@@ -14,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from audit import services as audit
 from core.crypto import decrypt
 from core.csv_export import csv_response
-from core.money import format_inr, from_paise, to_paise
+from core.money import MONEY_DIGITS, MAX_UNITS, format_inr, from_paise, to_paise
 from core.uploads import CONTENT_TYPES
 from dashboard.access import has_admin_perm, require_admin
 from dashboard.ops import (
@@ -141,9 +142,9 @@ def reconciliation(request):
 
 class TokenPolicyForm(ActionForm):
     redemption_enabled = forms.BooleanField(required=False, label="Allow token redemption at checkout")
-    token_value_rupees = forms.DecimalField(min_value=0, decimal_places=2, label="Discount value of one token (₹)")
+    token_value_rupees = forms.DecimalField(min_value=0, max_digits=9, decimal_places=2, label="Discount value of one token (₹)")
     max_share_percent = forms.DecimalField(min_value=0, max_value=100, decimal_places=2, label="Largest share of eligible items payable with tokens (%)")
-    min_redemption_units = forms.IntegerField(min_value=1, label="Minimum tokens per redemption")
+    min_redemption_units = forms.IntegerField(min_value=1, max_value=MAX_UNITS, label="Minimum tokens per redemption")
 
 
 @require_admin("wallets_view")
@@ -316,10 +317,10 @@ def payout_export(request):
 
 class PayoutSettingsForm(ActionForm):
     enabled = forms.BooleanField(required=False, label="Accept withdrawal requests")
-    minimum = forms.DecimalField(min_value=0, decimal_places=2, label="Minimum amount (₹)")
-    maximum = forms.DecimalField(min_value=0, decimal_places=2, label="Maximum amount (₹, 0 = none)")
+    minimum = forms.DecimalField(min_value=0, max_digits=MONEY_DIGITS, decimal_places=2, label="Minimum amount (₹)")
+    maximum = forms.DecimalField(min_value=0, max_digits=MONEY_DIGITS, decimal_places=2, label="Maximum amount (₹, 0 = none)")
     max_open_requests = forms.IntegerField(min_value=1, max_value=20)
-    flat_fee = forms.DecimalField(min_value=0, decimal_places=2, label="Flat fee (₹)")
+    flat_fee = forms.DecimalField(min_value=0, max_digits=MONEY_DIGITS, decimal_places=2, label="Flat fee (₹)")
     fee_percent = forms.DecimalField(min_value=0, max_value=100, decimal_places=2, label="Percentage fee (%)")
     tax_percent = forms.DecimalField(min_value=0, max_value=100, decimal_places=2, label="Tax withheld (%)", help_text="Confirm with your accountant.")
     require_kyc = forms.BooleanField(required=False, label="Require verified identity")
@@ -361,12 +362,12 @@ def payout_settings(request):
 
 # --- refunds and cash collection on an order -------------------------------------------------------
 class RefundForm(ActionForm):
-    amount = forms.DecimalField(min_value=0.01, decimal_places=2, label="Amount (₹)")
+    amount = forms.DecimalField(min_value=Decimal("0.01"), max_digits=MONEY_DIGITS, decimal_places=2, label="Amount (₹)")
     method = forms.ChoiceField(choices=[("razorpay", "Back through Razorpay"), ("manual", "Already paid by bank, UPI or cash")])
     manual_reference = forms.CharField(required=False, max_length=80, label="Bank reference (manual only)")
     reason = forms.CharField(max_length=300)
     restock = forms.BooleanField(required=False, label="Return all items to stock (full refunds only)")
-    transaction = forms.IntegerField(required=False, label="Payment record number (only for duplicate payments)")
+    transaction = forms.IntegerField(required=False, min_value=1, max_value=2**62, label="Payment record number (only for duplicate payments)")
     key = forms.CharField(widget=forms.HiddenInput)
 
 

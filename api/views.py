@@ -19,7 +19,9 @@ from catalog.models import Product
 from compensation.models import RowEntitlement, RowProgress
 from compensation.selectors import active_version, commissions_for
 from core.exceptions import BusinessError
+from core.params import to_int
 from ledger import selectors as cash
+from members import photos
 from members import services as members
 from members.models import Member
 from network import selectors as network
@@ -133,6 +135,22 @@ def member_kyc(request):
     data = valid(s.KycInput, request)
     members.submit_kyc(request.member, request=request._request, **data)
     return Response({"status": "pending", "message": "Documents received for review."}, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([IsMember])
+@throttle_classes([SensitiveThrottle])
+def member_photo(request):
+    data = valid(s.PhotoInput, request)
+    photos.set_photo(request.member, data["photo"])
+    return Response({"photo": photos.photo_url(request.member), "message": "Your photo was saved."}, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([IsMember])
+def member_photo_remove(request):
+    photos.remove_photo(request.member)
+    return Response({"message": "Your photo was removed."})
 
 
 @api_view(["POST"])
@@ -382,9 +400,12 @@ def notification_list(request):
 @api_view(["POST"])
 def notification_read(request):
     queryset = Notification.objects.filter(user=request.user, is_read=False)
+    if not isinstance(request.data, dict):
+        raise BusinessError("Send a notification id, or nothing to mark all as read.", code="validation_error")
     identifier = request.data.get("id")
-    if identifier is not None and str(identifier).isdigit():
-        queryset = queryset.filter(pk=int(identifier))
+    if identifier is not None:
+        # An id that is not a number matches nothing, rather than marking everything.
+        queryset = queryset.filter(pk=to_int(identifier, -1))
     return Response({"updated": queryset.update(is_read=True)})
 
 

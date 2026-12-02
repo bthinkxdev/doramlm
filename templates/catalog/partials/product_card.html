@@ -31,7 +31,7 @@
     <p class="qc-card__note">
       {% if not product.any_in_stock %}<span class="qc-card__stock is-out">{% trans "Out of stock" %}</span>
       {% elif not options and product.stock_quantity <= product.low_stock_threshold %}<span class="qc-card__stock is-low">{% blocktrans with count=product.stock_quantity %}Only {{ count }} left{% endblocktrans %}</span>
-      {% elif product.average_rating %}<span class="qc-card__rating" aria-label="{% trans 'Rating' %} {{ product.average_rating|floatformat:1 }}">&#9733; {{ product.average_rating|floatformat:1 }}{% if product.review_count %} ({{ product.review_count }}){% endif %}</span>{% endif %}
+      {% elif product.average_rating %}<span class="qc-card__rating"><span class="visually-hidden">{% trans 'Rating' %} </span><span aria-hidden="true">&#9733; </span>{{ product.average_rating|floatformat:1 }}{% if product.review_count %} ({{ product.review_count }}){% endif %}</span>{% endif %}
     </p>
     <div class="qc-card__foot">
       <p class="qc-card__price">

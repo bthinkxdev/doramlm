@@ -3,14 +3,28 @@
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 from core.caching import guard_cache
+from core.middleware import get_client_ip
 
 
-class AnonThrottle(AnonRateThrottle):
+class _TrustedAddress:
+    """
+    Tell visitors apart by the address the server vouches for.
+
+    DRF's default reads ``X-Forwarded-For``, which any client can invent to get a fresh limit.
+    """
+
     cache = guard_cache
 
+    def get_ident(self, request):
+        return get_client_ip(request) or "unknown"
 
-class UserThrottle(UserRateThrottle):
-    cache = guard_cache
+
+class AnonThrottle(_TrustedAddress, AnonRateThrottle):
+    pass
+
+
+class UserThrottle(_TrustedAddress, UserRateThrottle):
+    pass
 
 
 class SensitiveThrottle(UserThrottle):

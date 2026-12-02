@@ -1,1 +1,1 @@
-{% if item.url %}<a href="{{ item.url }}">{{ item.text }}</a>{% elif item.tone %}<span class="badge ops-tone-{{ item.tone }}">{{ item.text }}</span>{% else %}{{ item.text|linebreaksbr }}{% endif %}
+{% load avatars %}{% if item.avatar %}<span class="person person--inline">{% avatar item.avatar item.avatar_size %}<span>{% endif %}{% if item.url %}<a href="{{ item.url }}">{{ item.text }}</a>{% elif item.tone %}<span class="badge ops-tone-{{ item.tone }}">{{ item.text }}</span>{% else %}{{ item.text|linebreaksbr }}{% endif %}{% if item.avatar %}</span></span>{% endif %}

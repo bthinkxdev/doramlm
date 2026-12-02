@@ -17,18 +17,36 @@ function pill(ok, yes, no) {
   return el('span', `pill ${ok ? 'pill--ok' : 'pill--wait'}`, ok ? yes : no);
 }
 
+function picture(member) {
+  if (member.photo) {
+    const image = el('img', 'avatar avatar--md');
+    image.src = member.photo;
+    image.alt = '';
+    image.width = image.height = 96;
+    image.loading = 'lazy';
+    return image;
+  }
+  const parts = member.name.split(/\s+/).filter(Boolean);
+  const initials = ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  const tone = el('span', `avatar avatar--md avatar--tone-${member.member_id.replace(/\D/g, '') % 6}`, initials);
+  tone.setAttribute('aria-hidden', 'true');
+  return tone;
+}
+
 function memberNode(member, load) {
   const button = el('button', `node${member.activated ? ' node--activated' : ''}`);
   button.type = 'button';
   const side = member.side === 'L' ? 'Left' : member.side === 'R' ? 'Right' : 'Top';
   button.append(
+    picture(member),
     el('span', 'muted', member.row ? `${side} · row ${member.row}` : 'Selected'),
     el('strong', '', member.name),
     el('span', '', member.member_id),
     pill(member.activated, 'Activated', 'Not activated'),
   );
   if (member.status !== 'active') button.append(el('span', 'pill pill--bad', member.status));
-  button.setAttribute('aria-label', `${member.name}, ${member.member_id}, ${side}, ${member.activated ? 'activated' : 'not activated'}, placed ${member.placed_on}${member.has_children ? '. Has a team below' : ''}`);
+  // The name a screen reader speaks is the visible text plus what the tooltip and the lines show.
+  button.append(el('span', 'visually-hidden', `Placed on ${member.placed_on}${member.has_children ? '. Has a team below' : ''}`));
   button.title = `Placed on ${member.placed_on}`;
   button.addEventListener('click', () => load(member.member_id));
   return button;

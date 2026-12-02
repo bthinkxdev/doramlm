@@ -237,3 +237,23 @@ body.modal-open { overflow: hidden; }
 .ts-wrapper .ts-control { display: flex; align-items: center; min-height: var(--touch); padding: 0.45rem 0.75rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); box-shadow: none; }
 .ts-wrapper.focus .ts-control { border-color: var(--color-primary); box-shadow: var(--focus-ring); }
 .ts-wrapper.is-invalid .ts-control { border-color: var(--color-danger); }
+
+/* A person's picture, or initials on a colour. Sizes follow the place it appears. */
+.avatar { display: inline-grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: var(--color-primary-soft); color: var(--color-primary-strong); font-weight: 700; object-fit: cover; overflow: hidden; }
+.avatar--xs { width: 28px; height: 28px; font-size: 0.7rem; }
+.avatar--sm { width: 36px; height: 36px; font-size: 0.8rem; }
+.avatar--md { width: 48px; height: 48px; font-size: 0.95rem; }
+.avatar--lg { width: 64px; height: 64px; font-size: 1.2rem; }
+.avatar--xl { width: 96px; height: 96px; font-size: 1.7rem; }
+.avatar--tone-0 { background: #e3efe9; color: #174c3c; }
+.avatar--tone-1 { background: #e6edfb; color: #1f4aa8; }
+.avatar--tone-2 { background: #fbece3; color: #9a4a17; }
+.avatar--tone-3 { background: #f1e6f6; color: #6b2f86; }
+.avatar--tone-4 { background: #fbe7ea; color: #a12a3c; }
+.avatar--tone-5 { background: #e8f3f6; color: #1c6577; }
+.person { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.person--inline { gap: 10px; }
+.person--profile { align-items: flex-start; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); }
+.person > div, .person > span:last-child { min-width: 0; }
+.photo-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-form .form-control { flex: 1 1 200px; min-width: 0; }

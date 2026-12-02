@@ -180,7 +180,20 @@
   Carousel.prototype.pause = function () { window.clearInterval(this.timer); };
   Carousel.prototype.cycle = function () {
     this.pause();
-    if (this.interval) this.timer = window.setInterval(this.next.bind(this), this.interval);
+    if (this.interval && !this.stopped) this.timer = window.setInterval(this.next.bind(this), this.interval);
+  };
+  /* The visitor's own pause: it stays until they press the button again. */
+  Carousel.prototype.setStopped = function (stopped) {
+    this.stopped = stopped;
+    if (stopped) this.pause(); else this.cycle();
+    this.element.querySelectorAll('video').forEach(function (video) {
+      if (stopped) video.pause(); else video.play().catch(function () {});
+    });
+    var button = this.element.querySelector('[data-carousel-pause]');
+    if (button) {
+      button.setAttribute('aria-pressed', String(stopped));
+      button.setAttribute('aria-label', button.getAttribute(stopped ? 'data-label-play' : 'data-label-pause'));
+    }
   };
 
   /* ---- toast ---------------------------------------------------------------------------- */
@@ -234,6 +247,12 @@
         var Widget = type === 'modal' ? Modal : type === 'offcanvas' ? Offcanvas : Collapse;
         Widget.getOrCreateInstance(target).toggle();
       }
+    }
+
+    var pauser = event.target.closest('[data-carousel-pause]');
+    if (pauser && pauser.closest('.carousel')) {
+      var paused = Carousel.getOrCreateInstance(pauser.closest('.carousel'));
+      paused.setStopped(!paused.stopped);
     }
 
     var slide = event.target.closest('[data-bs-slide],[data-bs-slide-to]');

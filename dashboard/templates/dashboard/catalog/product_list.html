@@ -26,7 +26,7 @@
         </div>
       </div>
       <div class="col-6 col-md-auto">
-        <select name="category" class="form-select">
+        <select name="category" class="form-select" aria-label="Category">
           <option value="">All categories</option>
           {% for cat in categories %}
           <option value="{{ cat.pk }}" {% if category_filter == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
@@ -34,7 +34,7 @@
         </select>
       </div>
       <div class="col-6 col-md-auto">
-        <select name="status" class="form-select">
+        <select name="status" class="form-select" aria-label="Status">
           <option value="">All status</option>
           <option value="active" {% if status_filter == "active" %}selected{% endif %}>Active</option>
           <option value="inactive" {% if status_filter == "inactive" %}selected{% endif %}>Inactive</option>
@@ -103,7 +103,7 @@
             class="m-0 p-0 d-inline-flex align-items-center">
             {% csrf_token %}
             <div class="form-check form-switch mb-0" title="Toggle Pinned to Top">
-              <input class="form-check-input" type="checkbox" role="switch" data-autosubmit {% if obj.homepage_featured.is_shown %}checked{% endif %}>
+              <input class="form-check-input" type="checkbox" role="switch" data-autosubmit aria-label="Pin {{ obj.name }} to the top of the shop" {% if obj.homepage_featured.is_shown %}checked{% endif %}>
             </div>
           </form>
         </td>

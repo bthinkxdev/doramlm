@@ -240,7 +240,9 @@
           if (container) {
             var label = container.querySelector("[data-file-label]");
             if (label) {
-              label.innerHTML = '<i class="ti ti-file-text me-1 text-success"></i>' + inp.files[0].name;
+              var icon = document.createElement("i");
+              icon.className = "ti ti-file-text me-1 text-success";
+              label.replaceChildren(icon, document.createTextNode(inp.files[0].name));
             }
           }
 

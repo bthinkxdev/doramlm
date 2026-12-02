@@ -7,7 +7,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 
 def safe_next(request, candidate: str | None, default: str) -> str:
-    if candidate and url_has_allowed_host_and_scheme(
+    """``candidate`` if it is an address on this site, otherwise ``default``."""
+    # A bare word would be read by redirect() as the name of a page and crash if unknown.
+    if candidate and candidate.startswith(("/", "http://", "https://")) and url_has_allowed_host_and_scheme(
         candidate, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):
         return candidate

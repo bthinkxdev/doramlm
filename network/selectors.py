@@ -4,17 +4,24 @@ from __future__ import annotations
 
 from django.db.models import Count, Q
 
+from members.photos import photo_url
 from network.models import BinaryPosition, SponsorNode
 
 MAX_TREE_DEPTH = 4  # at most 31 nodes per response
 
 
-def public_node(position: BinaryPosition) -> dict:
-    """The only fields about another member that the network views may expose."""
+def public_node(position: BinaryPosition, *, full_name: bool = False) -> dict:
+    """
+    The only fields about another member that the network views may expose.
+
+    Members see each other by first name and surname initial, with the picture the member chose.
+    Administrators, who can open every member's record anyway, see the full name.
+    """
     member = position.member
     return {
         "member_id": member.member_id,
-        "name": display_name(member.full_name),
+        "name": member.full_name if full_name else display_name(member.full_name),
+        "photo": photo_url(member),
         "status": member.status,
         "activated": member.activated_at is not None,
         "verified": member.kyc_status == "verified",
@@ -74,7 +81,7 @@ def binary_tree(viewer_member, root_member, depth: int = 2) -> dict | None:
     )
     nodes = {}
     for position in rows:
-        node = public_node(position)
+        node = public_node(position, full_name=viewer_member is None)
         node.update(row=position.depth - root.depth, has_children=position.child_count > 0, left=None, right=None)
         nodes[position.path] = node
         if position.pk != root.pk:
@@ -83,7 +90,7 @@ def binary_tree(viewer_member, root_member, depth: int = 2) -> dict | None:
 
     breadcrumb_paths = [root.path[:length] for length in range(len(viewer_path), len(root.path) + 1)]
     breadcrumb = [
-        {"member_id": item.member.member_id, "name": display_name(item.member.full_name)}
+        {"member_id": item.member.member_id, "name": item.member.full_name if viewer_member is None else display_name(item.member.full_name)}
         for item in BinaryPosition.objects.select_related("member").filter(path__in=breadcrumb_paths).order_by("depth")
     ]
     return {"root": nodes[root.path], "depth": depth, "breadcrumb": breadcrumb, "counts": team_counts(root_member)}

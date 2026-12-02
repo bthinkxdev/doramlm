@@ -18,6 +18,12 @@
         </div>
         {% endfor %}
       </div>
+      {% if section_context.slides|length > 1 or section_context.slides.0.type == 'video' %}
+      <button type="button" class="qc-banner__pause" data-carousel-pause aria-pressed="false"
+        aria-label="{% trans 'Pause the banners' %}" data-label-pause="{% trans 'Pause the banners' %}" data-label-play="{% trans 'Play the banners' %}">
+        <span aria-hidden="true"></span>
+      </button>
+      {% endif %}
       {% if section_context.slides|length > 1 %}
       <div class="carousel-indicators">
         {% for slide in section_context.slides %}

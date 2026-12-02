@@ -86,17 +86,33 @@
     return template.content;
   }
 
-  /* Scripts inserted as HTML do not run; re-create same-origin ones with this page's nonce. */
-  function runScripts(root) {
+  /*
+   * Scripts inserted as HTML do not run. The server's own are re-created with this page's nonce.
+   * "The server's own" means it carries the nonce of the response that delivered it, which stored
+   * content (a description, an FAQ answer) cannot know.
+   */
+  function runScripts(nodes, responseNonce) {
     var nonceMeta = document.querySelector('meta[name="csp-nonce"]');
-    root.querySelectorAll('script').forEach(function (old) {
+    if (!nonceMeta || !responseNonce) return;
+    var scripts = [];
+    nodes.forEach(function (node) {
+      if (node.tagName === 'SCRIPT') scripts.push(node);
+      else scripts = scripts.concat(Array.prototype.slice.call(node.querySelectorAll('script')));
+    });
+    scripts.forEach(function (old) {
       if (old.type && old.type !== 'text/javascript' && old.type !== 'module') return;
+      if ((old.nonce || old.getAttribute('nonce')) !== responseNonce) return;
       var script = document.createElement('script');
       if (old.src) script.src = old.src;
       script.textContent = old.textContent;
-      if (nonceMeta) script.nonce = nonceMeta.content;
+      script.nonce = nonceMeta.content;
       old.replaceWith(script);
     });
+  }
+
+  function nonceOf(response) {
+    var match = /'nonce-([^']+)'/.exec(response.headers.get('Content-Security-Policy') || '');
+    return match ? match[1] : '';
   }
 
   function insert(target, nodes, mode) {
@@ -111,7 +127,7 @@
     return children.filter(function (child) { return child.nodeType === 1; });
   }
 
-  function swapContent(element, target, text) {
+  function swapContent(element, target, text, responseNonce) {
     var content = parseResponse(text);
 
     var outOfBand = Array.prototype.slice.call(content.querySelectorAll('[hx-swap-oob]'));
@@ -140,11 +156,9 @@
     }
 
     var finalTarget = target && target.isConnected ? target : main[0] || target;
-    main.concat(swapped).forEach(function (node) {
-      if (node.tagName === 'SCRIPT') return;
-      runScripts(node);
-      process(node);
-    });
+    var added = main.concat(swapped);
+    added.forEach(function (node) { if (node.tagName !== 'SCRIPT') process(node); });
+    runScripts(added, responseNonce);
     emit(finalTarget, 'htmx:afterSwap', { elt: element, target: finalTarget });
     window.setTimeout(function () {
       emit(finalTarget, 'htmx:afterSettle', { elt: element, target: finalTarget });
@@ -216,7 +230,7 @@
         result.successful = true;
         result.serverResponse = text;
         var swapDetail = { elt: element, target: target, xhr: result.xhr, serverResponse: text };
-        if (emit(target, 'htmx:beforeSwap', swapDetail)) swapContent(element, target, text);
+        if (emit(target, 'htmx:beforeSwap', swapDetail)) swapContent(element, target, text, nonceOf(response));
         if (element.getAttribute('hx-push-url') === 'true') {
           window.history.pushState({ partial: true }, '', requestUrl);
         }

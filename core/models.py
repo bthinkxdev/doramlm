@@ -227,6 +227,13 @@ class SiteSettings(TimeStampedModel):
     primary_color = models.CharField(max_length=7, default="#174C3C")
     secondary_color = models.CharField(max_length=7, default="#82A995")
     font_family = models.CharField(max_length=120, default="Inter, sans-serif")
+    # Who runs the shop and who answers complaints; shown publicly once filled in.
+    legal_name = models.CharField(max_length=160, blank=True, verbose_name="Registered business name")
+    registered_address = models.CharField(max_length=500, blank=True, verbose_name="Registered address")
+    grievance_officer_name = models.CharField(max_length=120, blank=True, verbose_name="Grievance officer: name")
+    grievance_officer_designation = models.CharField(max_length=80, blank=True, verbose_name="Grievance officer: designation")
+    grievance_officer_email = models.EmailField(blank=True, verbose_name="Grievance officer: email")
+    grievance_officer_phone = models.CharField(max_length=20, blank=True, verbose_name="Grievance officer: phone")
     facebook_url = models.URLField(blank=True)
     instagram_url = models.URLField(blank=True)
     twitter_url = models.URLField(blank=True)

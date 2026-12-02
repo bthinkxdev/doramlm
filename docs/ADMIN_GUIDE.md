@@ -2,7 +2,7 @@
 
 Open the site's address: it shows the sign-in page, then your dashboard. Staff sign in with a
 password only, so use a long one that is used nowhere else. After repeated wrong passwords sign-in
-pauses for 15 minutes.
+pauses for 15 minutes. The Django admin (`/admin/`) uses the same sign-in page.
 
 The dashboard shows the network figures, the work waiting for you and shortcuts. Everything about
 selling (orders, products, customers, marketing, shop pages, reports) is inside **Online store** in
@@ -27,6 +27,10 @@ Give each person the smallest role that works, and separate who approves money f
 
 1. **Settings:** project name, member ID prefix, logo, contact details, delivery charge. A new
    name appears everywhere at once; a new prefix applies to members registered afterwards.
+   Fill in **Business details and grievance officer**: Indian e-commerce and direct selling rules
+   require them to be shown, and the Contact page shows them once entered.
+   If Django admin → Site settings → the action *Remove the old payment keys stored in the
+   database* is available to you, run it once after the new keys are in the environment.
 2. Replace banners, pages and policies that carry old wording; have policies reviewed.
 3. **Staff and roles:** create accounts.
 4. **Compensation → Product eligibility,** then draft the plan. See
@@ -45,6 +49,7 @@ The shop is laid out like a grocery app for household goods.
 | The pack size under a product name | Product → *Pack size* (`1 L`, `500 g`, `Pack of 3`) |
 | Several packs of one product | Add each as a variant of type `packaging`; buyers pick one when they press ADD |
 | The percentage "OFF" badge and **Offers** row | Set the selling price below the MRP |
+| Country of origin and manufacturer on a product page | Product → *Country of origin*, *Manufacturer, packer or importer* |
 | Banners | **Online store → Banners**. 1600 x 600 pixels fills the space; other shapes are fitted without cropping |
 
 ## Daily work
@@ -62,6 +67,8 @@ The shop is laid out like a grocery app for household goods.
 | Returns | **Returns** |
 | Earnings | **Compensation → Earnings**; release due earnings or run matching manually if needed |
 | Support | **Support**: reply, or send an announcement |
+| Reviews | **Online store → Reviews**. Only buyers whose order was delivered can write one, once per product |
+| Reports | The screen covers at most 366 days at a time; the export follows the dates you choose |
 
 ## Paying a withdrawal
 

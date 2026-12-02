@@ -15,4 +15,6 @@ def admin_dashboard_view(request: HttpRequest) -> JsonResponse:
     """Admin reports dashboard summary."""
     summary = get_admin_dashboard_summary()
     sales = get_daily_sales_reports(page=1, page_size=7)
-    return JsonResponse({"summary": summary, "recent_sales": sales["results"]})
+    fields = ("report_date", "order_count", "revenue", "average_order_value", "coupon_discount_total")
+    recent = [{name: getattr(report, name) for name in fields} for report in sales["results"]]
+    return JsonResponse({"summary": summary, "recent_sales": recent})

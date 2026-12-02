@@ -5,7 +5,7 @@
   {% if variant_id %}data-variant-id="{{ variant_id }}"{% elif options|length == 1 %}data-variant-id="{{ options.0.pk }}"{% endif %}
   {% if not variant_id and options|length > 1 %}data-variants="{{ product.quick_view_variants_json }}"{% endif %}>
   <button type="button" class="qc-add__btn" data-qc-add {% if not product.any_in_stock %}disabled{% endif %}
-    aria-label="{% blocktrans with name=product.name %}Add {{ name }} to cart{% endblocktrans %}">
+    aria-label="{% if product.any_in_stock %}{% blocktrans with name=product.name %}Add {{ name }} to cart{% endblocktrans %}{% else %}{% blocktrans with name=product.name %}Sold out: {{ name }}{% endblocktrans %}{% endif %}">
     {% if product.any_in_stock %}{% trans "ADD" %}{% else %}{% trans "Sold out" %}{% endif %}
   </button>
   <div class="qc-add__stepper" hidden>

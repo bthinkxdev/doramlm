@@ -9,7 +9,7 @@
     <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search return #, order #, tracking...">
   </div>
   <div class="col-6 col-md-auto">
-    <select name="status" class="form-select" data-autosubmit>
+    <select name="status" class="form-select" aria-label="Status" data-autosubmit>
       <option value="">All statuses</option>
       {% for value, label in statuses %}<option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
@@ -45,9 +45,9 @@
 </div>
 {% if page_obj.has_other_pages %}
 <nav class="mt-3 d-flex gap-2">
-  {% if page_obj.has_previous %}<a class="btn btn-light btn-sm" href="?page={{ page_obj.previous_page_number }}&status={{ current_status }}&q={{ search_query }}">Previous</a>{% endif %}
+  {% if page_obj.has_previous %}<a class="btn btn-light btn-sm" href="?page={{ page_obj.previous_page_number }}&status={{ current_status|urlencode }}&q={{ search_query|urlencode }}">Previous</a>{% endif %}
   <span class="align-self-center small text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-  {% if page_obj.has_next %}<a class="btn btn-light btn-sm" href="?page={{ page_obj.next_page_number }}&status={{ current_status }}&q={{ search_query }}">Next</a>{% endif %}
+  {% if page_obj.has_next %}<a class="btn btn-light btn-sm" href="?page={{ page_obj.next_page_number }}&status={{ current_status|urlencode }}&q={{ search_query|urlencode }}">Next</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

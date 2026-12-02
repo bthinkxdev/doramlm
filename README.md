@@ -22,6 +22,7 @@ The project name, logo and member ID prefix are set by an administrator under **
 | Operators | [Deployment](docs/DEPLOYMENT.md), [backup and recovery](docs/BACKUP_RECOVERY.md), [payments](docs/PAYMENTS.md) |
 | Staff | [Administrator guide](docs/ADMIN_GUIDE.md), [compensation configuration](docs/COMPENSATION_CONFIGURATION.md) |
 | Members | [Member guide](docs/MEMBER_GUIDE.md) |
+| Showing it to a client | [Demonstration mode](docs/DEMO.md) (invented members, separate database) |
 | History | [Assessment of the original code](docs/ASSESSMENT.md) |
 
 ## Local development
@@ -40,6 +41,9 @@ python manage.py seed_dashboard_roles --user <username> --role SuperAdmin
 python manage.py bootstrap_root_member <username> --full-name "Full Name" --mobile 9000000000
 python manage.py runserver
 ```
+
+`.env` holds one `NAME=value` per line. Never commit it, or any database file: both hold keys and
+customer data, and `.gitignore` excludes them.
 
 | Address | What it is |
 |---|---|

@@ -31,16 +31,17 @@ from accounts.subscription_services import (
 
 
 def _json_body(request: HttpRequest) -> dict[str, Any]:
-    """Parse JSON request body; return empty dict for non-JSON requests."""
+    """The JSON object in the request body; empty for anything else."""
     content_type = request.headers.get("Content-Type", "")
     if not content_type.startswith("application/json"):
         return {}
     if not request.body:
         return {}
     try:
-        return json.loads(request.body)
-    except json.JSONDecodeError:
+        data = json.loads(request.body)
+    except ValueError:  # not JSON, or not UTF-8
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _error_response(message: str, status: int = 400, code: str = "error") -> JsonResponse:
@@ -90,8 +91,9 @@ def _serialize_order(order) -> dict[str, Any]:
 
 def _wants_json(request: HttpRequest) -> bool:
     """Return True when the client expects a JSON API response."""
+    # The type is checked first: once form data has been read, the raw body cannot be.
     content_type = request.headers.get("Content-Type", "")
-    if request.body and content_type.startswith("application/json"):
+    if content_type.startswith("application/json") and request.body:
         return True
     accept = request.headers.get("Accept", "")
     return "application/json" in accept and "text/html" not in accept

@@ -4,7 +4,7 @@
 {% block title %}{% trans "Checkout" %} | {{ brand_name }}{% endblock %}
 
 {% block extra_head %}
-<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css" rel="stylesheet" integrity="sha384-krui876Mk6M6Lq6uj1SQo+u4MoImxFwCfwzWNU982QBMNci3VMZ3FoYSdUakJD5I" crossorigin="anonymous">
 <style>
   .ts-control {
     border-radius: 0.25rem;
@@ -25,7 +25,7 @@
   {% if not summary.lines %}
   <div class="text-center py-5 mt-5">
     <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5" class="mb-3 mx-auto"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-    <h2 class="h4 text-dark mb-3">{% trans "Your cart is empty" %}</h2>
+    <h1 class="h4 text-dark mb-3">{% trans "Your cart is empty" %}</h1>
     <p class="text-muted mb-4">{% trans "You need to add items to your cart before you can checkout." %}</p>
     <a href="{% url 'catalog:plp' %}" class="btn btn-nx px-4">{% trans "Continue Shopping" %}</a>
   </div>
@@ -42,19 +42,19 @@
           <h2>{% trans "Contact Information" %}</h2>
           <div class="row g-2 mb-3">
             <div class="col-md-6">
-              <label class="form-label small">{% trans "Full Name" %} <span class="text-danger">*</span></label>
-              <input type="text" name="guest_name" class="form-control form-control-sm" value="{% if checkout_session.customer_profile %}{{ checkout_session.customer_profile.user.get_full_name|default:checkout_session.customer_profile.user.first_name|default:checkout_session.customer_profile.user.username }}{% elif request.user.is_authenticated %}{{ request.user.get_full_name|default:request.user.first_name|default:request.user.username }}{% endif %}">
+              <label class="form-label small" for="guest_name">{% trans "Full Name" %} <span class="text-danger">*</span></label>
+              <input type="text" name="guest_name" id="guest_name" autocomplete="name" maxlength="150" class="form-control form-control-sm" value="{% if checkout_session.customer_profile %}{{ checkout_session.customer_profile.user.get_full_name|default:checkout_session.customer_profile.user.first_name|default:checkout_session.customer_profile.user.username }}{% elif request.user.is_authenticated %}{{ request.user.get_full_name|default:request.user.first_name|default:request.user.username }}{% endif %}">
               <div id="error-guest_name" class="text-danger small mt-1"></div>
             </div>
             <div class="col-md-6">
-              <label class="form-label small">{% trans "Email Address" %} <span class="text-danger">*</span></label>
-              <input type="email" name="guest_email" class="form-control form-control-sm" value="{% if checkout_session.customer_profile %}{{ checkout_session.customer_profile.user.email }}{% elif request.user.is_authenticated %}{{ request.user.email }}{% endif %}">
+              <label class="form-label small" for="guest_email">{% trans "Email Address" %} <span class="text-danger">*</span></label>
+              <input type="email" name="guest_email" id="guest_email" autocomplete="email" maxlength="254" class="form-control form-control-sm" value="{% if checkout_session.customer_profile %}{{ checkout_session.customer_profile.user.email }}{% elif request.user.is_authenticated %}{{ request.user.email }}{% endif %}">
               <div id="error-guest_email" class="text-danger small mt-1"></div>
             </div>
           </div>
           <div class="mb-3">
-            <label class="form-label small">{% trans "Phone Number" %} <span class="text-danger">*</span></label>
-            <input type="tel" name="guest_phone" class="form-control form-control-sm" value="{{ checkout_session.customer_profile.phone|default:'' }}">
+            <label class="form-label small" for="guest_phone">{% trans "Phone Number" %} <span class="text-danger">*</span></label>
+            <input type="tel" name="guest_phone" id="guest_phone" autocomplete="tel" maxlength="20" class="form-control form-control-sm" value="{{ checkout_session.customer_profile.phone|default:'' }}">
             <div id="error-guest_phone" class="text-danger small mt-1"></div>
           </div>
         </div>
@@ -82,25 +82,25 @@
           <div id="new-address-form-fields" class="mt-2" {% if addresses %}style="display: none;"{% endif %}>
             <label class="form-label small fw-bold mb-3">{% trans "Enter Delivery Address Details:" %}</label>
             <div class="mb-3">
-              <label class="form-label small">{% trans "Address Line 1" %} <span class="text-danger">*</span></label>
-              <input type="text" name="guest_address_line1" class="form-control form-control-sm" value="{% if not addresses %}{{ checkout_session.address.line1|default:'' }}{% endif %}">
+              <label class="form-label small" for="guest_address_line1">{% trans "Address Line 1" %} <span class="text-danger">*</span></label>
+              <input type="text" name="guest_address_line1" id="guest_address_line1" autocomplete="address-line1" maxlength="255" class="form-control form-control-sm" value="{% if not addresses %}{{ checkout_session.address.line1|default:'' }}{% endif %}">
               <div id="error-guest_address_line1" class="text-danger small mt-1"></div>
             </div>
             {% if not post_office_mode %}
             <div class="mb-3">
-              <label class="form-label small">{% trans "Address Line 2 (Optional)" %}</label>
-              <input type="text" name="guest_address_line2" class="form-control form-control-sm" value="{% if not addresses %}{{ checkout_session.address.line2|default:'' }}{% endif %}">
+              <label class="form-label small" for="guest_address_line2">{% trans "Address Line 2 (Optional)" %}</label>
+              <input type="text" name="guest_address_line2" id="guest_address_line2" autocomplete="address-line2" maxlength="255" class="form-control form-control-sm" value="{% if not addresses %}{{ checkout_session.address.line2|default:'' }}{% endif %}">
             </div>
             {% endif %}
             <div class="mb-3">
-              <label class="form-label small">{% trans "City" %} <span class="text-danger">*</span></label>
-              <input type="text" name="guest_city" class="form-control form-control-sm" value="{% if not addresses %}{{ checkout_session.address.city|default:'' }}{% endif %}">
+              <label class="form-label small" for="guest_city">{% trans "City" %} <span class="text-danger">*</span></label>
+              <input type="text" name="guest_city" id="guest_city" autocomplete="address-level2" maxlength="120" class="form-control form-control-sm" value="{% if not addresses %}{{ checkout_session.address.city|default:'' }}{% endif %}">
               <div id="error-guest_city" class="text-danger small mt-1"></div>
             </div>
             <div class="row g-2 mb-3">
               <div class="col-md-6">
-                <label class="form-label small">{% trans "State" %} <span class="text-danger">*</span></label>
-                <select name="guest_state" id="guest_state" class="form-select form-select-sm" placeholder="{% trans 'Search and select state...' %}">
+                <label class="form-label small" for="guest_state">{% trans "State" %} <span class="text-danger">*</span></label>
+                <select name="guest_state" id="guest_state" aria-label="{% trans 'State' %}" class="form-select form-select-sm" placeholder="{% trans 'Search and select state...' %}">
                   <option value="">{% trans "Search and select state..." %}</option>
                   {% with current_state=checkout_session.address.state|default:'' %}
                   {% for state in indian_states %}
@@ -111,20 +111,20 @@
                 <div id="error-guest_state" class="text-danger small mt-1"></div>
               </div>
               <div class="col-md-6">
-                <label class="form-label small">{% trans "PIN / Postal Code" %} <span class="text-danger">*</span></label>
-                <input type="text" name="guest_pincode" class="form-control form-control-sm" value="{% if not addresses %}{{ checkout_session.address.pincode|default:'' }}{% endif %}">
+                <label class="form-label small" for="guest_pincode">{% trans "PIN / Postal Code" %} <span class="text-danger">*</span></label>
+                <input type="text" name="guest_pincode" id="guest_pincode" autocomplete="postal-code" inputmode="numeric" maxlength="6" class="form-control form-control-sm" value="{% if not addresses %}{{ checkout_session.address.pincode|default:'' }}{% endif %}">
                 <div id="error-guest_pincode" class="text-danger small mt-1"></div>
               </div>
             </div>
             {% if post_office_mode %}
             {# India Post delivers via the local post office, so it replaces the free-text second address line; it comes after the PIN because the offices are listed for that PIN #}
             <div class="mb-3">
-              <label class="form-label small">{% trans "Post Office" %} <span class="text-danger">*</span></label>
+              <label class="form-label small" for="post-office-select">{% trans "Post Office" %} <span class="text-danger">*</span></label>
               {# Filled from the PIN code (see the post office script below); the typed box is only a fallback if that lookup fails #}
               <select name="guest_address_line2" id="post-office-select" class="form-select form-select-sm" disabled data-initial="{% if not addresses %}{{ checkout_session.address.line2|default:'' }}{% endif %}">
                 <option value="">{% trans "Enter your PIN code first" %}</option>
               </select>
-              <input type="text" name="guest_address_line2" id="post-office-manual" class="form-control form-control-sm d-none" disabled placeholder="{% trans 'Your delivery post office' %}">
+              <input type="text" name="guest_address_line2" id="post-office-manual" class="form-control form-control-sm d-none" disabled maxlength="255" aria-label="{% trans 'Post Office' %}" placeholder="{% trans 'Your delivery post office' %}">
               <div id="post-office-hint" class="text-muted small mt-1"></div>
               <div id="error-guest_address_line2" class="text-danger small mt-1"></div>
             </div>
@@ -666,7 +666,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js" integrity="sha384-cnROoUgVILyibe3J0zhzWoJ9p2WmdnK7j/BOTSWqVDbC1pVw2d+i6Q/1ESKJKCYf" crossorigin="anonymous"></script>
 <script nonce="{{ csp_nonce }}">
   document.addEventListener("DOMContentLoaded", function () {
     function initTomSelect(el) {

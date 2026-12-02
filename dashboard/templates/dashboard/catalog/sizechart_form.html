@@ -49,7 +49,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2/tinymce.min.js" referrerpolicy="origin"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2/tinymce.min.js" integrity="sha384-AUkjbmYH/gLzIdjaiPwIJsySqqCqUBpVx+IIRZ4zOGhYwPkWoD1b9eFHVNOtwsBe" crossorigin="anonymous" referrerpolicy="origin"></script>
 <script nonce="{{ csp_nonce }}">
   tinymce.init({
     selector: '.tinymce-editor',

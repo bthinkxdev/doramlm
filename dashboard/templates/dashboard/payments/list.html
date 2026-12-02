@@ -18,7 +18,7 @@
         </div>
       </div>
       <div class="col-6 col-md-auto">
-        <select name="status" class="form-select">
+        <select name="status" class="form-select" aria-label="Status">
           <option value="">All statuses</option>
           {% for value, label in statuses %}
           <option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ label }}</option>
@@ -41,7 +41,7 @@
           <tr>
             <td><a href="{% url 'dashboard:order-detail' pay.order_id %}">{{ pay.order.order_number }}</a></td>
             <td>{{ pay.gateway_key }}</td>
-            <td>{{ pay.amount|floatformat:2 }} {{ pay.currency.code }}</td>
+            <td class="text-nowrap">{{ pay.currency.symbol }}{{ pay.amount|floatformat:"2g" }}</td>
             <td><span class="badge bg-secondary-subtle text-secondary">{{ pay.get_status_display }}</span></td>
             <td class="small text-muted">{{ pay.external_transaction_id|default:"—" }}</td>
             <td>{{ pay.created_at|date:"M d, Y H:i" }}</td>

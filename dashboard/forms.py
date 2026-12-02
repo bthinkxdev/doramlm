@@ -47,6 +47,8 @@ class ProductForm(SlugAutoMixin):
             "slug",
             "sku",
             "hsn_code",
+            "country_of_origin",
+            "manufacturer_details",
             "category",
             "brand",
             "size_chart",
@@ -151,7 +153,16 @@ class ReviewForm(forms.ModelForm):
         fields = ["moderation_status"]
 
 
-class ProductVariantForm(forms.ModelForm):
+class TableRowForm(forms.ModelForm):
+    """A form laid out as a table row: the column heading is not tied to the field, so name each one."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            field.widget.attrs.setdefault("aria-label", str(field.label or name.replace("_", " ").capitalize()))
+
+
+class ProductVariantForm(TableRowForm):
     class Meta:
         model = ProductVariant
         fields = ["variant_type", "name", "base_price", "mrp", "purchase_price", "sku_suffix", "stock_quantity", "low_stock_threshold", "is_default"]
@@ -256,7 +267,7 @@ ProductVariantFormSet = forms.inlineformset_factory(
     can_delete=True,
 )
 
-class ProductImageForm(forms.ModelForm):
+class ProductImageForm(TableRowForm):
     class Meta:
         model = ProductImage
         fields = ["image", "alt_text", "display_order", "is_primary"]
@@ -273,7 +284,7 @@ ProductImageFormSet = forms.inlineformset_factory(
     extra=1,
     can_delete=True,
 )
-class ProductSpecificationForm(forms.ModelForm):
+class ProductSpecificationForm(TableRowForm):
     class Meta:
         model = ProductSpecification
         fields = ["name", "value", "display_order"]
@@ -531,6 +542,12 @@ class SiteSettingsForm(forms.ModelForm):
         "primary_color",
         "secondary_color",
         "font_family",
+        "legal_name",
+        "registered_address",
+        "grievance_officer_name",
+        "grievance_officer_designation",
+        "grievance_officer_email",
+        "grievance_officer_phone",
         "facebook_url",
         "instagram_url",
         "twitter_url",
@@ -561,6 +578,12 @@ class SiteSettingsForm(forms.ModelForm):
             "primary_color",
             "secondary_color",
             "font_family",
+            "legal_name",
+            "registered_address",
+            "grievance_officer_name",
+            "grievance_officer_designation",
+            "grievance_officer_email",
+            "grievance_officer_phone",
             "facebook_url",
             "instagram_url",
             "twitter_url",
@@ -621,6 +644,9 @@ class SiteSettingsForm(forms.ModelForm):
 
     def clean_contact_phone(self):
         return self._clean_phone(self.cleaned_data.get("contact_phone"))
+
+    def clean_grievance_officer_phone(self):
+        return self._clean_phone(self.cleaned_data.get("grievance_officer_phone"))
 
     def clean_whatsapp_number(self):
         return self._clean_phone(self.cleaned_data.get("whatsapp_number"))

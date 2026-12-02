@@ -5,10 +5,22 @@
 {% block page_title %}{{ page_title }}{% endblock %}
 {% block breadcrumbs %}{% if subtitle %}<p class="text-muted mb-0">{{ subtitle }}</p>{% endif %}{% endblock %}
 {% block page_actions %}
-  <div class="d-flex flex-wrap gap-2">{% for item in page_links %}<a class="btn btn-outline-secondary" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}</div>
+  <div class="d-flex flex-wrap gap-2">
+    {% for item in page_links %}<a class="btn btn-outline-secondary" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
+    {% for action in modal_actions %}<button type="button" class="btn btn-primary" data-dialog-open="dialog-{{ forloop.counter }}">{{ action.title }}</button>{% endfor %}
+  </div>
 {% endblock %}
 
 {% block content %}
+{% for action in modal_actions %}
+<dialog class="ops-dialog" id="dialog-{{ forloop.counter }}" aria-labelledby="dialog-{{ forloop.counter }}-title">
+  <div class="ops-dialog__head">
+    <h2 class="h5 mb-0" id="dialog-{{ forloop.counter }}-title">{{ action.title }}</h2>
+    <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
+  </div>
+  {% include "dashboard/ops/action.html" %}
+</dialog>
+{% endfor %}
 {% if stats %}
 <div class="ops-stats">
   {% for label, value in stats %}<div class="card"><div class="card-body"><div class="text-muted small">{{ label }}</div><div class="ops-stat">{{ value }}</div></div></div>{% endfor %}

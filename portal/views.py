@@ -140,6 +140,7 @@ def network_view(request, member):
     page = _page(request, queryset)
     team = [
         {
+            "member": node.member,
             "member_id": node.member.member_id,
             "name": network.display_name(node.member.full_name),
             "level": node.depth - base,

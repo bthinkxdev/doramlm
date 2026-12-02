@@ -1,4 +1,4 @@
-{% load storefront_tags %}
+{% load static %}{% load storefront_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bulk Invoice</title>
     <!-- include html2pdf.js for client-side PDF generation -->
-    <script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
     <style>
         @page {
             size: A4;
@@ -32,7 +32,7 @@
             z-index: 100;
         }
         .btn-download {
-            background-color: #3b82f6;
+            background-color: #1d4ed8;
             color: white;
             border: none;
             padding: 10px 20px;
@@ -92,9 +92,9 @@
         .company-name { font-size: 24pt; font-weight: bold; color: #1a202c; margin-bottom: 4px; }
         .company-details { font-size: 10pt; color: #4a5568; line-height: 1.5; }
         .invoice-meta { text-align: right; }
-        .invoice-title { font-size: 20pt; font-weight: bold; color: #2d3748; margin-bottom: 6px; letter-spacing: 1px; text-transform: uppercase; }
+        .invoice-title { margin-top: 0; font-size: 20pt; font-weight: bold; color: #2d3748; margin-bottom: 6px; letter-spacing: 1px; text-transform: uppercase; }
         .invoice-number { font-size: 12pt; color: #4a5568; font-weight: bold; margin-bottom: 4px; }
-        .invoice-date { font-size: 10pt; color: #718096; }
+        .invoice-date { font-size: 10pt; color: #4a5568; }
         .info-section {
             display: flex;
             justify-content: space-between;
@@ -130,7 +130,7 @@
         .items-table tbody tr:nth-child(even) { background-color: #f7f9f7; }
         .items-table td { padding: 10px 12px; color: #4a5568; }
         .item-name { font-weight: 600; color: #1a202c; display: block; margin-bottom: 2px; }
-        .item-variant { font-size: 9pt; color: #718096; }
+        .item-variant { font-size: 9pt; color: #4a5568; }
         .totals-section { 
             display: flex;
             justify-content: flex-end;
@@ -161,7 +161,7 @@
         }
         .payment-info { flex: 1; }
         .payment-info-title { font-size: 10pt; font-weight: bold; color: #4a5568; margin-bottom: 6px; text-transform: uppercase; }
-        .payment-details { font-size: 10pt; color: #718096; line-height: 1.5; }
+        .payment-details { font-size: 10pt; color: #4a5568; line-height: 1.5; }
         .payment-badge {
             display: inline-block;
             padding: 3px 10px;
@@ -179,7 +179,7 @@
             display: flex;
             flex-direction: column;
             justify-content: flex-end;
-            color: #718096;
+            color: #4a5568;
             font-style: italic;
         }
         @media screen and (max-width: 800px) {
@@ -248,12 +248,12 @@
     </style>
 </head>
 <body class="responsive-view">
-    <div class="action-bar">
+    <nav class="action-bar" aria-label="Invoice actions">
         <button class="btn-download" data-print>Print</button>
         <button class="btn-download" data-call="downloadInvoice">Download PDF</button>
-    </div>
+    </nav>
 
-    <div class="invoices-wrapper" id="invoice-content">
+    <div class="invoices-wrapper" id="invoice-content" role="main">
         {% for order in orders %}
         <div class="invoice-container">
             <div class="invoice-header">
@@ -265,10 +265,8 @@
                         <div class="company-name">{{ site_settings.site_name|default:"Our Store" }}</div>
                         <div class="company-details">
                             {% if site_settings.vendor_email %}
-                                {{ site_settings.vendor_email }}<br>
-                            {% else %}
-                                contact@{{ request.get_host }}<br>
-                            {% endif %}
+                            {{ site_settings.vendor_email }}<br>
+                        {% endif %}
                             {% if site_settings.primary_phone %}
                                 {{ site_settings.primary_phone }}
                             {% endif %}
@@ -276,7 +274,7 @@
                     </div>
                 </div>
                 <div class="invoice-meta">
-                    <div class="invoice-title">INVOICE</div>
+                    <h1 class="invoice-title">INVOICE</h1>
                     <div class="invoice-number">{{ order.order_number }}</div>
                     <div class="invoice-date">Date: {{ order.created_at|date:"M d, Y" }}</div>
                 </div>
@@ -451,5 +449,6 @@
             });
         }
     </script>
+<script nonce="{{ csp_nonce }}" src="{% static 'ui/js/actions.js' %}"></script>
 </body>
 </html>

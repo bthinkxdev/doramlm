@@ -18,16 +18,16 @@
   <div class="col-12">
     <form method="get" class="row g-2 align-items-end mb-3">
       <div class="col-6 col-md-auto">
-        <label class="form-label small mb-1">From</label>
-        <input type="date" name="start" value="{{ start|date:'Y-m-d' }}" class="form-control" />
+        <label class="form-label small mb-1" for="report_start">From</label>
+        <input type="date" id="report_start" name="start" value="{{ start|date:'Y-m-d' }}" class="form-control" />
       </div>
       <div class="col-6 col-md-auto">
-        <label class="form-label small mb-1">To</label>
-        <input type="date" name="end" value="{{ end|date:'Y-m-d' }}" class="form-control" />
+        <label class="form-label small mb-1" for="report_end">To</label>
+        <input type="date" id="report_end" name="end" value="{{ end|date:'Y-m-d' }}" class="form-control" />
       </div>
       <div class="col-6 col-md-auto">
-        <label class="form-label small mb-1">State</label>
-        <select name="state" class="form-select">
+        <label class="form-label small mb-1" for="report_state">State</label>
+        <select id="report_state" name="state" class="form-select">
           <option value="">All States</option>
           {% for st in states %}
             <option value="{{ st.name }}" {% if state_filter == st.name %}selected{% endif %}>{{ st.name }}</option>
@@ -35,8 +35,8 @@
         </select>
       </div>
       <div class="col-6 col-md-auto">
-        <label class="form-label small mb-1">HSN Code</label>
-        <input type="text" name="hsn_code" value="{{ hsn_code_filter }}" class="form-control" placeholder="e.g. 1234" />
+        <label class="form-label small mb-1" for="report_hsn">HSN Code</label>
+        <input type="text" id="report_hsn" name="hsn_code" value="{{ hsn_code_filter }}" class="form-control" placeholder="e.g. 1234" />
       </div>
       <div class="col-12 col-md-auto d-flex align-items-center gap-2">
         <button type="submit" class="btn btn-outline-secondary flex-fill flex-md-grow-0">Apply</button>
@@ -50,16 +50,16 @@
 
 <div class="row g-3 mb-3">
   <div class="col-12 col-sm-6 col-md-3">
-    <div class="card h-100"><div class="card-body p-4"><h6 class="mb-3">Revenue (range)</h6><h3 class="fw-bold mb-0">{{ total_revenue|floatformat:2 }}</h3></div></div>
+    <div class="card h-100"><div class="card-body p-4"><h2 class="h6 mb-3">Revenue (range)</h2><p class="h3 fw-bold mb-0">{{ total_revenue|floatformat:2 }}</p></div></div>
   </div>
   <div class="col-12 col-sm-6 col-md-3">
-    <div class="card h-100"><div class="card-body p-4"><h6 class="mb-3">Orders (range)</h6><h3 class="fw-bold mb-0">{{ total_orders }}</h3></div></div>
+    <div class="card h-100"><div class="card-body p-4"><h2 class="h6 mb-3">Orders (range)</h2><p class="h3 fw-bold mb-0">{{ total_orders }}</p></div></div>
   </div>
   <div class="col-12 col-sm-6 col-md-3">
-    <div class="card h-100"><div class="card-body p-4"><h6 class="mb-3">Today's Revenue</h6><h3 class="fw-bold mb-0">{{ summary.today_revenue|floatformat:2 }}</h3></div></div>
+    <div class="card h-100"><div class="card-body p-4"><h2 class="h6 mb-3">Today's Revenue</h2><p class="h3 fw-bold mb-0">{{ summary.today_revenue|floatformat:2 }}</p></div></div>
   </div>
   <div class="col-12 col-sm-6 col-md-3">
-    <div class="card h-100"><div class="card-body p-4"><h6 class="mb-3">Low Stock</h6><h3 class="fw-bold mb-0">{{ summary.low_stock_alert_count }}</h3></div></div>
+    <div class="card h-100"><div class="card-body p-4"><h2 class="h6 mb-3">Low Stock</h2><p class="h3 fw-bold mb-0">{{ summary.low_stock_alert_count }}</p></div></div>
   </div>
 </div>
 
@@ -75,7 +75,7 @@
 <div class="row g-3">
   <div class="col-12 col-lg-7">
     <div class="card">
-      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Daily Sales</h3></div>
+      <div class="card-header bg-transparent px-4 py-3"><h2 class="h5 mb-0">Daily Sales</h2></div>
       <div class="table-responsive">
         <table class="table mb-0 align-middle">
           <thead class="table-light"><tr><th>Date</th><th>Orders</th><th>Revenue</th><th>AOV</th></tr></thead>
@@ -90,7 +90,7 @@
   </div>
   <div class="col-12 col-lg-5">
     <div class="card">
-      <div class="card-header bg-transparent px-4 py-3"><h3 class="h5 mb-0">Customers</h3></div>
+      <div class="card-header bg-transparent px-4 py-3"><h2 class="h5 mb-0">Customers</h2></div>
       <div class="table-responsive">
         <table class="table mb-0 align-middle">
           <thead class="table-light"><tr><th>Date</th><th>New</th><th>Returning</th><th>Active</th></tr></thead>

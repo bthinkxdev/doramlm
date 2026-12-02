@@ -117,8 +117,10 @@
       });
       var statusDiv = document.getElementById("payment-status-msg");
       if (statusDiv) {
-        var errReason = (response.error && response.error.description) ? response.error.description : "{% trans 'Payment attempt failed. Please try again.' %}";
-        statusDiv.innerHTML = '<div class="alert alert-danger mb-3"><strong>{% trans "Payment Failed:" %}</strong> ' + errReason + '</div>';
+        var errReason = (response.error && response.error.description) ? response.error.description : "{% filter escapejs %}{% trans 'Payment attempt failed. Please try again.' %}{% endfilter %}";
+        statusDiv.innerHTML = '<div class="alert alert-danger mb-3"><strong>{% trans "Payment Failed:" %}</strong> <span></span></div>';
+        // The provider's wording is shown as text, never read as markup.
+        statusDiv.querySelector("span").textContent = errReason;
         statusDiv.classList.remove("d-none");
       }
     });

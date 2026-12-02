@@ -6,9 +6,12 @@ import functools
 from typing import Callable
 
 from django.contrib.auth.views import redirect_to_login
-from core.caching import guard_cache as cache
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
+
+from core.middleware import get_client_ip
+
+TOO_MANY_REQUESTS = "Too many requests. Please wait a few minutes and try again."
 
 
 def role_required(*group_names: str, login_url: str | None = None):
@@ -51,38 +54,51 @@ def role_required(*group_names: str, login_url: str | None = None):
     return decorator
 
 
+def _too_many_requests(request: HttpRequest, window: int) -> HttpResponse:
+    """A refusal in the shape the caller can show: page fragment, JSON or full page."""
+    if request.headers.get("HX-Request"):
+        # Partial updates only swap successful responses, so the message is sent as one.
+        response = render(request, "checkout/partials/errors.html", {"errors": {"__all__": [TOO_MANY_REQUESTS]}})
+    elif (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or request.headers.get("Accept", "").startswith("application/json")
+    ):
+        response = JsonResponse(
+            {"success": False, "status": "error", "code": "rate_limited", "message": TOO_MANY_REQUESTS},
+            status=429,
+        )
+    else:
+        response = render(request, "429.html", {"message": TOO_MANY_REQUESTS}, status=429)
+    response["Retry-After"] = str(window)
+    return response
+
+
 def rate_limit(
+    scope: str,
     *,
-    key_prefix: str,
-    max_requests: int,
-    window_seconds: int,
-    identifier: Callable[[HttpRequest], str],
+    limit: int,
+    window: int,
+    identifier: Callable[[HttpRequest], str] | None = None,
+    on_refuse: Callable[[HttpRequest], HttpResponse] | None = None,
 ):
     """
-    Redis/cache-backed request rate limiter for views.
+    Refuse a caller who sends more than ``limit`` POSTs of one kind within ``window`` seconds.
 
-    Raises HTTP 429 when the per-identifier quota is exceeded within the window.
+    Callers are told apart by network address unless ``identifier`` says otherwise; an empty
+    identifier is not limited. The counter uses the strict cache, so a cache outage cannot
+    silently switch the limit off. A page that swaps part of itself passes ``on_refuse`` to
+    show the message where the visitor is looking.
     """
 
     def decorator(view_func: Callable) -> Callable:
         @functools.wraps(view_func)
         def wrapper(request: HttpRequest, *args, **kwargs) -> HttpResponse:
-            ident = identifier(request)
-            cache_key = f"ratelimit:{key_prefix}:{ident}"
-            count = cache.get(cache_key, 0)
-            if count >= max_requests:
-                return JsonResponse(
-                    {
-                        "success": False,
-                        "code": "rate_limited",
-                        "message": "Too many requests. Please try again later.",
-                    },
-                    status=429,
-                )
-            try:
-                cache.incr(cache_key)
-            except ValueError:
-                cache.set(cache_key, 1, timeout=window_seconds)
+            if request.method == "POST":
+                from accounts.security import record_attempt
+
+                who = identifier(request) if identifier else get_client_ip(request) or "unknown"
+                if who and record_attempt(scope, who, window=window) > limit:
+                    return on_refuse(request) if on_refuse else _too_many_requests(request, window)
             return view_func(request, *args, **kwargs)
 
         return wrapper

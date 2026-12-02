@@ -1,4 +1,5 @@
 {% extends "portal/base.html" %}
+{% load avatars %}
 
 {% block title %}My network{% endblock %}
 
@@ -45,7 +46,7 @@
     <tbody>
       {% for m in team %}
       <tr>
-        <td data-label="Member">{{ m.name }} ({{ m.member_id }})</td>
+        <td data-label="Member"><span class="person person--inline">{% avatar m.member "sm" %}<span>{{ m.name }} <span class="muted">({{ m.member_id }})</span></span></span></td>
         <td data-label="Level">{{ m.level }}</td>
         <td data-label="Sponsor">{{ m.sponsor }}</td>
         <td data-label="Activation"><span class="pill {% if m.activated %}pill--ok{% else %}pill--wait{% endif %}">{% if m.activated %}Activated{% else %}Not yet{% endif %}</span></td>

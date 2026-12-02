@@ -103,9 +103,11 @@
       <a class="nav-link" href="{% url 'accounts:sessions' %}"><i class="ti ti-lock"></i><span class="nav-text">Security</span></a>
     </li>
     <li>
-      <a class="nav-link" href="{% url 'dashboard:logout' %}">
-        <i class="ti ti-logout"></i><span class="nav-text">Log out</span>
-      </a>
+      <form method="post" action="{% url 'dashboard:logout' %}">{% csrf_token %}
+        <button type="submit" class="nav-link nav-link--button">
+          <i class="ti ti-logout"></i><span class="nav-text">Log out</span>
+        </button>
+      </form>
     </li>
   </ul>
 </aside>

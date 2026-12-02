@@ -27,7 +27,7 @@
       </div>
       {% if filter_by_active_status %}
       <div class="col-6 col-md-auto">
-        <select name="status" class="form-select">
+        <select name="status" class="form-select" aria-label="Status">
           <option value="">All statuses</option>
           <option value="active" {% if current_status == "active" %}selected{% endif %}>Active</option>
           <option value="inactive" {% if current_status == "inactive" %}selected{% endif %}>Inactive</option>
@@ -36,7 +36,7 @@
       {% endif %}
       {% if filter_by_featured_status %}
       <div class="col-6 col-md-auto">
-        <select name="featured" class="form-select">
+        <select name="featured" class="form-select" aria-label="Featured">
           <option value="">All statuses</option>
           <option value="yes" {% if current_featured == "yes" %}selected{% endif %}>Featured</option>
           <option value="no" {% if current_featured == "no" %}selected{% endif %}>Not featured</option>

@@ -59,7 +59,7 @@
 
             <div class="mb-4 text-center">
               <label class="form-label text-slate-800 fw-semibold small mb-3" for="id_otp_code">
-                {% trans "Enter 4-Digit Code" %}
+                {% trans "Enter the 6-digit code" %}
               </label>
               <div class="otp-inputs-wrapper d-flex justify-content-center gap-2">
                 <input type="text" maxlength="1" class="otp-digit-field form-control" pattern="[0-9]" inputmode="numeric" autocomplete="off" aria-label="Digit 1" />
@@ -86,9 +86,9 @@
               <span class="spinner-grow spinner-grow-sm text-nx-accent" role="status" style="width: 8px; height: 8px; animation-duration: 1.5s;"></span>
               <span>{% trans "Resend code in" %} <strong id="timer-display" class="text-nx">01:00</strong></span>
             </div>
-            <a href="javascript:void(0);" id="resend-btn" class="btn btn-link btn-resend-link small fw-bold text-decoration-none d-none">
+            <button type="button" id="resend-btn" class="btn btn-link btn-resend-link small fw-bold text-decoration-none d-none">
               {% trans "Resend Code" %}
-            </a>
+            </button>
           </div>
         </div>
       </div>
@@ -280,14 +280,10 @@
       fetch("{% url 'accounts:resend-email-otp' %}", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
           "Accept": "application/json",
           "X-CSRFToken": "{{ csrf_token }}"
         },
-        body: JSON.stringify({
-          email: "{{ email|escapejs }}",
-          purpose: "{{ purpose|default:'login'|escapejs }}"
-        })
+        body: new URLSearchParams({ email: "{{ email|escapejs }}" })
       })
       .then(function(response) {
         return response.json().then(function(data) {

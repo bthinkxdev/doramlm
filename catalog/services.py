@@ -74,6 +74,28 @@ def adjust_stock(
     return locked
 
 
+def has_delivered_purchase(*, product: Product, customer: CustomerProfile) -> bool:
+    """Whether an order of this customer containing the product has been delivered."""
+    from orders.models import OrderItem, OrderStatus
+
+    return OrderItem.objects.filter(
+        product=product, order__customer_profile=customer, order__order_status=OrderStatus.DELIVERED
+    ).exists()
+
+
+def review_refusal(*, product: Product, customer: CustomerProfile) -> str:
+    """Why this customer may not review this product now, or "" when they may."""
+    if not has_delivered_purchase(product=product, customer=customer):
+        return "You can review a product once an order containing it has been delivered."
+    if (
+        Review.objects.filter(product=product, customer=customer)
+        .exclude(moderation_status=ModerationStatus.REJECTED)
+        .exists()
+    ):
+        return "You have already reviewed this product."
+    return ""
+
+
 @transaction.atomic
 def submit_review(
     *,

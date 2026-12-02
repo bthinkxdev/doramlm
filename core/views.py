@@ -23,7 +23,9 @@ from django.shortcuts import get_object_or_404
 
 from core import meta_pixel
 from core.caching import guard_cache
+from core.decorators import rate_limit
 from core.forms import ContactInquiryForm
+from core.middleware import get_client_ip
 from core.page_rerender import is_htmx_request, rerender_app_shell
 from core.seo import seo_context
 from core.services import get_site_settings
@@ -175,6 +177,7 @@ def contact_us_view(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
+@rate_limit("contact", limit=20, window=3600)
 def submit_inquiry_view(request: HttpRequest) -> HttpResponse:
     """Handle contact form submissions."""
     from django.core.exceptions import ValidationError
@@ -188,7 +191,7 @@ def submit_inquiry_view(request: HttpRequest) -> HttpResponse:
                 request,
                 image_captcha.extract_image_captcha_value(request),
                 scope="contact",
-                ip_address=request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip() or request.META.get("REMOTE_ADDR", ""),
+                ip_address=get_client_ip(request) or "",
             )
         except ValidationError as exc:
             msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
@@ -210,20 +213,18 @@ def submit_inquiry_view(request: HttpRequest) -> HttpResponse:
             )
             
             def send_bg_email():
-                #display name as the user, but actual sender as SMTP mail
-                from_email_str = f'"{inquiry.name}" <{settings.DEFAULT_FROM_EMAIL}>'
-                
+                # Sent from the shop's own address: a visitor's text never shapes the sender.
                 msg = EmailMessage(
                     subject=subject,
                     body=message,
-                    from_email=from_email_str,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
                     to=[site_settings.vendor_email],
                     reply_to=[inquiry.email]
                 )
                 try:
-                    msg.send(fail_silently=True)
+                    msg.send()
                 except Exception:
-                    pass
+                    logger.exception("Could not email enquiry %s to the shop", inquiry.pk)
             threading.Thread(target=send_bg_email, daemon=True).start()
 
         messages.success(request, _("Your message has been sent successfully. We will get back to you soon."))
@@ -309,14 +310,6 @@ from django.views import View
 
 from core import image_captcha
 
-def get_client_ip(request: HttpRequest) -> str:
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0].strip()
-    else:
-        ip = request.META.get('REMOTE_ADDR', '')
-    return ip
-
 class ImageCaptchaImageView(View):
     """GET /captcha/<scope>.png — issue scoped image CAPTCHA into session."""
 
@@ -328,7 +321,7 @@ class ImageCaptchaImageView(View):
         except ValidationError:
             return HttpResponse('Not found', status=404, content_type='text/plain')
 
-        ip_address = get_client_ip(request)
+        ip_address = get_client_ip(request) or ""
         if image_captcha.is_ip_locked(ip_address, scope):
             return HttpResponse(image_captcha.MSG_IP_LOCKED, status=429, content_type='text/plain')
 

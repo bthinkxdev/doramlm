@@ -179,8 +179,9 @@ def pdp_view(request: HttpRequest, slug: str) -> HttpResponse:
     if product is None:
         raise Http404("Product not found")
 
-    viewer_key = str(request.session.session_key or request.user.pk or "anon")
-    record_product_view(viewer_key=viewer_key, product_id=product.pk)
+    viewer_key = request.session.session_key or request.user.pk
+    if viewer_key:  # visitors with nothing to tell them apart would share one history
+        record_product_view(viewer_key=str(viewer_key), product_id=product.pk)
 
 
     from core.services import get_site_settings
@@ -217,21 +218,17 @@ def pdp_view(request: HttpRequest, slug: str) -> HttpResponse:
     product.review_count = review_count
     product.average_rating = average_rating
 
-    from accounts.models import WishlistItem
-    from accounts.subscription_services import get_or_create_wishlist
+    from cart.selectors import get_wishlist_product_ids
 
-    wishlist = get_or_create_wishlist(request=request)
-    is_in_wishlist = WishlistItem.objects.filter(wishlist=wishlist, product_id=product.pk).exists()
+    is_in_wishlist = product.pk in get_wishlist_product_ids(request=request)
 
+    from catalog.services import has_delivered_purchase
 
-    has_delivered_order = False
-    if request.user.is_authenticated and hasattr(request.user, "customer_profile"):
-        from orders.models import OrderItem, OrderStatus
-        has_delivered_order = OrderItem.objects.filter(
-            product=product,
-            order__customer_profile=request.user.customer_profile,
-            order__order_status=OrderStatus.DELIVERED
-        ).exists()
+    has_delivered_order = (
+        request.user.is_authenticated
+        and hasattr(request.user, "customer_profile")
+        and has_delivered_purchase(product=product, customer=request.user.customer_profile)
+    )
 
     context = seo_context(
         request=request,
@@ -313,14 +310,12 @@ def search_suggestions_view(request: HttpRequest) -> HttpResponse:
 @require_GET
 def variant_price_view(request: HttpRequest, product_id: int) -> JsonResponse:
     """JSON endpoint for variant price updates on PDP."""
-    variant_id = request.GET.get("variant_id")
-    quantity_str = request.GET.get("quantity", "1")
+    quantity = max(to_int(request.GET.get("quantity"), 1), 1)
+    parsed_variant = to_int(request.GET.get("variant_id")) or None
     try:
-        quantity = int(quantity_str)
-    except ValueError:
-        quantity = 1
-    parsed_variant = int(variant_id) if variant_id else None
-    data = get_variant_price(product_id=product_id, variant_id=parsed_variant, user=request.user, quantity=quantity)
+        data = get_variant_price(product_id=product_id, variant_id=parsed_variant, user=request.user, quantity=quantity)
+    except Product.DoesNotExist:
+        raise Http404("Product not found")
     
     from core.selectors import get_display_currency
     from core.templatetags.storefront_tags import money_label
@@ -334,9 +329,6 @@ def variant_price_view(request: HttpRequest, product_id: int) -> JsonResponse:
         data["formatted_original_price"] = money_label(data["original_price"], display_currency)
 
     return JsonResponse(data)
-
-
-@require_GET
 
 
 @require_GET
@@ -357,11 +349,19 @@ def submit_review_view(request, product_id: int):
     product = get_object_or_404(Product, pk=product_id, is_active=True)
     from catalog.forms import ReviewSubmissionForm
     form = ReviewSubmissionForm(request.POST)
-    
+
     if not hasattr(request.user, "customer_profile"):
         messages.error(request, "Only customers can submit reviews.")
         return redirect(safe_next(request, request.META.get('HTTP_REFERER'), '/'))
-        
+
+    from catalog.services import review_refusal
+
+    # "Verified purchase" is a claim shown to other buyers, so it is checked here.
+    refusal = review_refusal(product=product, customer=request.user.customer_profile)
+    if refusal:
+        messages.error(request, refusal)
+        return redirect(safe_next(request, request.META.get('HTTP_REFERER'), '/'))
+
     if form.is_valid():
         from catalog.services import submit_review
         submit_review(

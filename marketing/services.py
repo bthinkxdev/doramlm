@@ -33,7 +33,8 @@ def validate_coupon_for_cart(
     now = timezone.now()
     coupon = (
         Coupon.objects.filter(code__iexact=code.strip(), is_active=True)
-        .annotate(redemption_count=Count("redemptions"))
+        # Cancelled orders do not use up a coupon (the same rule as at redemption).
+        .annotate(redemption_count=Count("redemptions", filter=~Q(redemptions__order__order_status="cancelled")))
         .first()
     )
     if coupon is None:
@@ -51,10 +52,11 @@ def validate_coupon_for_cart(
         raise InvalidCouponError("Coupon usage limit reached.")
 
     if customer_profile_id and coupon.max_uses_per_customer is not None:
-        customer_uses = CouponRedemption.objects.filter(
-            coupon=coupon,
-            customer_profile_id=customer_profile_id,
-        ).count()
+        customer_uses = (
+            CouponRedemption.objects.filter(coupon=coupon, customer_profile_id=customer_profile_id)
+            .exclude(order__order_status="cancelled")
+            .count()
+        )
         if customer_uses >= coupon.max_uses_per_customer:
             raise InvalidCouponError(
                 "You have already used this coupon the maximum number of times."

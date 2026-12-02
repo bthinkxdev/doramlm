@@ -15,7 +15,7 @@
     {% endif %}
     {% endwith %}
     {% if product.average_rating %}
-    <span class="qc-gallery__rating" aria-label="{% trans 'Rating' %} {{ product.average_rating|floatformat:1 }}">&#9733; {{ product.average_rating|floatformat:1 }}{% if product.review_count %} ({{ product.review_count }}){% endif %}</span>
+    <span class="qc-gallery__rating"><span class="visually-hidden">{% trans 'Rating' %} </span><span aria-hidden="true">&#9733; </span>{{ product.average_rating|floatformat:1 }}{% if product.review_count %} ({{ product.review_count }}){% endif %}</span>
     {% endif %}
   </div>
   {% if product.images.all|length > 1 %}

@@ -1,4 +1,5 @@
 {% extends "portal/base.html" %}
+{% load avatars %}
 
 {% block title %}Account{% endblock %}
 
@@ -8,6 +9,21 @@
 <div class="grid grid--2">
   <section class="panel">
     <div class="panel__head"><h2>Membership</h2></div>
+    <div class="person person--profile">
+      {% avatar member_record "xl" %}
+      <div>
+        <strong>{{ member_record.full_name }}</strong>
+        <p class="muted mb-2">Your picture is shown to the members above you in the network.</p>
+        <form class="photo-form" data-api="{% url 'api:photo' %}" enctype="multipart/form-data">
+          <label class="visually-hidden" for="photo">Profile photo</label>
+          <input class="form-control" id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <button class="btn btn-outline-primary" type="submit">{% if member_record.photo %}Change photo{% else %}Add photo{% endif %}</button>
+        </form>
+        {% if member_record.photo %}
+        <form class="mt-2" data-api="{% url 'api:photo-remove' %}" data-question="Remove your profile photo?"><button class="btn btn-sm btn-outline-secondary" type="submit">Remove photo</button></form>
+        {% endif %}
+      </div>
+    </div>
     <dl class="definition">
       <dt>Member ID</dt><dd>{{ member_record.member_id }}</dd>
       <dt>Name</dt><dd>{{ member_record.full_name }}</dd>

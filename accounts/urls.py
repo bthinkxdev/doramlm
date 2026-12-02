@@ -6,12 +6,30 @@ from django.contrib.auth import views as django_auth
 from django.urls import path, reverse_lazy
 
 from accounts import auth_views, views
+from core.decorators import rate_limit
 
 app_name = "accounts"
 
 
 def _page(template: str) -> str:
     return f"accounts/{template}.html"
+
+
+def _asked_email(request) -> str:
+    return request.POST.get("email", "").strip().lower()
+
+
+# Limited per connection and per mailbox, so nobody's inbox can be flooded with reset links.
+_password_reset_request = rate_limit("password-reset-address", limit=30, window=3600)(
+    rate_limit("password-reset-email", limit=5, window=3600, identifier=_asked_email)(
+        django_auth.PasswordResetView.as_view(
+            template_name=_page("password_reset"),
+            email_template_name="accounts/password_reset_email.txt",
+            subject_template_name="accounts/password_reset_subject.txt",
+            success_url=reverse_lazy("accounts:password-reset-done"),
+        )
+    )
+)
 
 
 urlpatterns = [
@@ -27,16 +45,7 @@ urlpatterns = [
     path("security/", auth_views.sessions_view, name="sessions"),
     path("security/revoke/", auth_views.session_revoke_view, name="session-revoke"),
     path("verify-email/<str:token>/", auth_views.verify_email_view, name="verify-email"),
-    path(
-        "password/forgot/",
-        django_auth.PasswordResetView.as_view(
-            template_name=_page("password_reset"),
-            email_template_name="accounts/password_reset_email.txt",
-            subject_template_name="accounts/password_reset_subject.txt",
-            success_url=reverse_lazy("accounts:password-reset-done"),
-        ),
-        name="forgot-password",
-    ),
+    path("password/forgot/", _password_reset_request, name="forgot-password"),
     path(
         "password/forgot/sent/",
         django_auth.PasswordResetDoneView.as_view(template_name=_page("password_reset_done")),

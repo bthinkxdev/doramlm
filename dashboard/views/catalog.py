@@ -64,9 +64,8 @@ class ProductListView(DashboardListView):
             else:
                 qs = qs.none()
 
-        category = self.request.GET.get("category", "")
-        if category.isdigit():
-            category_id = to_int(category)
+        category_id = to_int(self.request.GET.get("category"))
+        if category_id:
             category_ids = [category_id]
             category_ids.extend(
                 Category.objects.filter(parent_id=category_id).values_list("id", flat=True)
@@ -124,7 +123,7 @@ class ProductListView(DashboardListView):
                 "clear_url": f"{self.request.path}?{params.urlencode()}" if params else self.request.path,
             })
         if category_filter:
-            category = Category.objects.filter(pk=category_filter).first()
+            category = Category.objects.filter(pk=to_int(category_filter)).first()
             params = self.request.GET.copy()
             params.pop("category", None)
             active_filters.append({

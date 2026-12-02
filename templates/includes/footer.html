@@ -17,7 +17,7 @@
       </div>
 
       <div>
-        <h6>{% trans "Shop" %}</h6>
+        <h2 class="h6">{% trans "Shop" %}</h2>
         <a href="{% url 'catalog:plp' %}">{% trans "All Products" %}</a>
         <a href="{% url 'catalog:plp' %}?bestseller=1">{% trans "Best Sellers" %}</a>
         <a href="{% url 'catalog:plp' %}?featured=1">{% trans "Featured" %}</a>
@@ -26,7 +26,7 @@
       </div>
 
       <div>
-        <h6>{% trans "Company" %}</h6>
+        <h2 class="h6">{% trans "Company" %}</h2>
         <a href="{% url 'core:about-us' %}">{% trans "About Us" %}</a>
         <a href="{% url 'core:contact-us' %}">{% trans "Contact Us" %}</a>
         <a href="{% url 'core:faq' %}">{% trans "FAQ" %}</a>
@@ -34,19 +34,20 @@
       </div>
 
       <div>
-        <h6>{% trans "Policies" %}</h6>
+        <h2 class="h6">{% trans "Policies" %}</h2>
         <a href="{% url 'core:privacy-policy' %}">{% trans "Privacy Policy" %}</a>
         <a href="{% url 'core:shipping-policy' %}">{% trans "Shipping Policy" %}</a>
         <a href="{% url 'core:terms-of-service' %}">{% trans "Terms of Service" %}</a>
         <a href="{% url 'core:refund-policy' %}">{% trans "Refund Policy" %}</a>
         <a href="{% url 'core:contact-us' %}">{% trans "Support" %}</a>
+        {% if site_settings.grievance_officer_name %}<a href="{% url 'core:contact-us' %}#grievance">{% trans "Grievance officer" %}</a>{% endif %}
         {% for p in cms_pages %}
           <a href="{% url 'core:page' p.slug %}">{{ p.title|title }}</a>
         {% endfor %}
       </div>
 
       <div class="jm-footer__contact">
-        <h6>{% trans "Contact" %}</h6>
+        <h2 class="h6">{% trans "Contact" %}</h2>
         {% include "includes/jm_locations.html" with compact=1 %}
         {% if site_settings.vendor_email %}
         <p class="mb-0">
@@ -55,6 +56,6 @@
         {% endif %}
       </div>
     </div>
-    <p class="footer-copy text-center mb-0">&copy; {% now "Y" %} {{ brand_name|upper }}. {% trans "All rights reserved." %}</p>
+    <p class="footer-copy text-center mb-0">&copy; {% now "Y" %} {% if site_settings.legal_name %}{{ site_settings.legal_name }}{% else %}{{ brand_name|upper }}{% endif %}. {% trans "All rights reserved." %}</p>
   </div>
 </footer>

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import F
@@ -10,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
 from audit import services as audit
+from core.params import to_int
 from dashboard.access import dashboard_required
 from orders.exceptions import InvalidOrderStatusTransitionError, OrderNotEditableError
 from orders.forms import OrderAddressForm
@@ -22,6 +25,8 @@ from orders.services import (
 )
 
 _STATUS_LABELS = dict(OrderStatus.choices)
+# The barcode column holds 20 characters.
+_ARTICLE_NUMBER = re.compile(r"[A-Z0-9]{6,20}")
 
 
 @dashboard_required
@@ -209,7 +214,7 @@ def order_bulk_invoice_detail(request: HttpRequest) -> HttpResponse:
     """Render the HTML bulk invoice for selected orders."""
     from core.models import SiteSettings
     
-    order_ids = request.POST.getlist("order_ids")
+    order_ids = [number for number in (to_int(v) for v in request.POST.getlist("order_ids")) if number]
     if not order_ids:
         messages.error(request, "No orders selected for printing.")
         return redirect("dashboard:order-list")
@@ -252,7 +257,10 @@ def order_tracking_update(request: HttpRequest, pk: int) -> HttpResponse:
     from indiapost.models import IndiaPostShipment, ShipmentStatus
 
     order = get_object_or_404(Order, pk=pk)
-    tracking_id = request.POST.get("waybill_number", "").strip()
+    tracking_id = "".join(request.POST.get("waybill_number", "").split()).upper()
+    if tracking_id and not _ARTICLE_NUMBER.fullmatch(tracking_id):
+        messages.error(request, "Enter the India Post article number: letters and digits only, for example EE123456789IN.")
+        return redirect("dashboard:order-detail", pk=pk)
     audit.record(
         action="order.tracking_submitted",
         entity=order,

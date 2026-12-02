@@ -28,6 +28,8 @@ class Cell:
     url: str = ""
     tone: str = ""  # ok | wait | bad renders a status pill
     numeric: bool = False
+    avatar: object = None  # a member whose picture is shown before the text
+    avatar_size: str = "sm"
 
     def __post_init__(self):
         self.text = display(self.text)
@@ -137,7 +139,7 @@ def paginate(request: HttpRequest, queryset, size: int = 25):
     return Paginator(queryset, size).get_page(request.GET.get("page"))
 
 
-def page(request: HttpRequest, *, title: str, section: str, blocks: list, stats=(), filters=None, actions=(), subtitle: str = "") -> HttpResponse:
+def page(request: HttpRequest, *, title: str, section: str, blocks: list, stats=(), filters=None, actions=(), subtitle: str = "", modal_actions=()) -> HttpResponse:
     return render(
         request,
         "dashboard/ops/page.html",
@@ -149,6 +151,7 @@ def page(request: HttpRequest, *, title: str, section: str, blocks: list, stats=
             "stats": stats,
             "filters": filters,
             "page_links": list(actions),
+            "modal_actions": [a for a in modal_actions if a],
         },
     )
 

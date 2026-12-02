@@ -33,7 +33,7 @@
       </div>
       {% if current_view == "orders" %}
       <div class="col-6 col-md-auto">
-        <select name="status" class="form-select">
+        <select name="status" class="form-select" aria-label="Order status">
           <option value="">All order statuses</option>
           {% for value, label in statuses %}
           <option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ label }}</option>
@@ -42,7 +42,7 @@
       </div>
       {% endif %}
       <div class="col-6 col-md-auto">
-        <select name="payment_status" class="form-select">
+        <select name="payment_status" class="form-select" aria-label="Payment status">
           <option value="">All payment statuses</option>
           {% for value, label in payment_statuses %}
           <option value="{{ value }}" {% if value == current_payment_status %}selected{% endif %}>{{ label }}</option>
@@ -67,14 +67,14 @@
         <table class="table mb-0 text-nowrap table-hover align-middle">
           <thead class="table-light">
             <tr>
-              <th style="width: 40px;"><input type="checkbox" class="form-check-input" id="select-all-orders"></th>
+              <th style="width: 40px;"><span class="visually-hidden">Select</span><input type="checkbox" class="form-check-input" id="select-all-orders" aria-label="Select all orders"></th>
               <th>Order #</th><th>Customer</th><th>Status</th><th>Payment</th><th>Total</th><th>Order Date</th><th class="text-center">Invoice</th><th class="text-end">Actions</th>
             </tr>
           </thead>
         <tbody>
           {% for order in objects %}
           <tr>
-            <td><input type="checkbox" class="form-check-input order-checkbox" name="order_ids" value="{{ order.pk }}"></td>
+            <td><input type="checkbox" class="form-check-input order-checkbox" name="order_ids" value="{{ order.pk }}" aria-label="Select order {{ order.order_number }}"></td>
             <td><a href="{% url 'dashboard:order-detail' order.pk %}">{{ order.order_number }}</a></td>
             <td>
               {{ order.customer_display_name }}
@@ -94,7 +94,7 @@
               <span class="badge bg-warning-subtle text-warning">{{ order.payment_status_display }}</span>
               {% endif %}
             </td>
-            <td>{{ order.total_amount|floatformat:2 }} {% if order.currency %}{{ order.currency.code }}{% endif %}</td>
+            <td class="text-nowrap">{{ order.currency.symbol }}{{ order.total_amount|floatformat:"2g" }}</td>
             <td>
               {% if order.confirmed_at %}
                 {{ order.confirmed_at|date:"M d, Y H:i" }}

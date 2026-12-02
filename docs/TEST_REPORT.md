@@ -166,6 +166,32 @@ background tasks run in-process, fast test password hashing. **Not a load test.*
 
 A request for 99 rows was limited to 4 (10 queries, 5.8 KB).
 
+## Full audit, 1 December 2026
+
+Testing of the interface, behaviour and security, followed by fixes and a repeat of every run.
+
+| Check | Before | After |
+|---|---|---|
+| Automated suite on PostgreSQL | 446 passed | **488 passed** |
+| Same on temporary SQLite (without the concurrency tests) | | 479 run; only the 8 expected differences failed |
+| Request fuzzing, every non-admin URL, SQLite copy (about 165,000 requests) | 17 kinds of server error | not repeated |
+| Request fuzzing on seeded PostgreSQL (about 100,000 requests) | 16 kinds, found midway through the fixes | **0 server errors** |
+| Browser audit: 456 page loads, 4 widths, 4 kinds of user, axe 4.14 (WCAG 2.2 AA) | 13 rule types failing | 2 rule types: one inside the third-party text editor, one heading level fixed afterwards |
+| Browser click-through at 390 and 1280 px | 2 broken controls and, later, a dead invoice button | 58 steps; the only messages are an intended refusal |
+| Deployment check, migration drift, lint (`F,E9,B`) | Clean | Clean |
+| `pip-audit` | 21 advisories, all in `pip` and `setuptools` | None |
+| `bandit` (medium and high) | 1 high, 10 medium | 0 high; 1 medium false positive (a fixed web address) |
+
+The 28 page failures the browser audit still lists are its own: a wrong sample address, a page
+that does not exist, and five addresses that only accept form posts.
+
+New tests are in `tests_platform/test_hardening.py`, including a sweep that calls every address as
+a visitor, a shopper and a member and fails on a server error or an administrator page that
+answers them. The browser and fuzzing scripts used temporary data and are not in the codebase.
+
+Browsers other than Edge, real phones and assistive technology were not tried. No penetration
+test was performed, and passing automated accessibility rules is not a WCAG conformance claim.
+
 ## Not tested
 
 The browser scripts depended on local rehearsal data, were never part of the codebase and were
@@ -179,3 +205,7 @@ removed in the cleanup; a repeatable browser suite is still to be built.
 * Penetration test, or a clause by clause ASVS assessment
 * Accessibility audit with assistive technology; browsers other than Edge (Chromium); real phones
 * Restore time at production data volumes
+
+## Profile pictures and demonstration mode
+
+14 tests added (upload validation, replacement and removal deleting the old file, tree photos and name visibility, the seeder's refusals, and a small replay that must reconcile and restore the clock). The full suite is 502 tests, all passing on PostgreSQL 17. Pages were also checked by eye in a browser against a seeded demonstration database.

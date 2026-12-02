@@ -326,11 +326,17 @@
     if (hints.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       var plain = searchInput.placeholder;
       var turn = 0;
-      window.setInterval(function () {
-        if (document.activeElement === searchInput) return;
-        searchInput.placeholder = plain + ' like “' + hints[turn % hints.length] + '”';
+      // Once, in under five seconds, so nothing keeps moving beside the page's content.
+      var shown = hints.slice(0, 3);
+      var timer = window.setInterval(function () {
+        if (turn >= shown.length || document.activeElement === searchInput) {
+          searchInput.placeholder = plain;
+          window.clearInterval(timer);
+          return;
+        }
+        searchInput.placeholder = plain + ' like “' + shown[turn] + '”';
         turn += 1;
-      }, 3000);
+      }, 1200);
     }
   }
 

@@ -26,7 +26,9 @@ from cart.services import (
 from cart.models import CartItem
 from catalog.selectors import get_product_for_cart_add
 from core import meta_pixel
+from core.decorators import TOO_MANY_REQUESTS, rate_limit
 from core.selectors import get_display_currency
+from core.sessions import live_session_key
 from core.templatetags.storefront_tags import money_label
 from marketing.exceptions import InvalidCouponError
 
@@ -224,9 +226,7 @@ def cart_add_view(request: HttpRequest) -> HttpResponse:
 
     buy_now = request.POST.get("buy_now") == "true"
     if buy_now:
-        if not request.session.session_key:
-            request.session.create()
-        session_key = f"bn_{request.session.session_key}"[:40]
+        session_key = f"bn_{live_session_key(request)}"[:40]
         from core.selectors import get_default_currency
         from cart.models import Cart
         cart = Cart.objects.filter(session_key=session_key).first()
@@ -385,7 +385,12 @@ def cart_quantity_view(request: HttpRequest) -> HttpResponse:
     return _cart_page_response(request, hx_triggers=triggers)
 
 
+def _coupon_refused(request: HttpRequest) -> HttpResponse:
+    return _cart_page_response(request, error=TOO_MANY_REQUESTS)
+
+
 @require_POST
+@rate_limit("coupon", limit=60, window=600, on_refuse=_coupon_refused)
 def cart_coupon_apply_view(request: HttpRequest) -> HttpResponse:
     """Validate and apply a coupon code to the cart."""
     form = CartCouponForm(request.POST)

@@ -110,7 +110,8 @@
 .qc-card__note { min-height: 1.35em; margin: 0 0 6px; font-size: 0.6875rem; font-weight: 700; }
 .qc-card__stock.is-low { color: var(--color-warning-text); }
 .qc-card__stock.is-out { color: var(--color-danger-text); }
-.qc-card__rating { color: var(--color-muted); }
+/* Positioned, so its screen-reader label stays inside a sideways-scrolling row. */
+.qc-card__rating { position: relative; color: var(--color-muted); }
 .qc-card__foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px; margin-top: auto; }
 .qc-card__price { display: flex; flex-direction: column; margin: 0; line-height: 1.25; }
 .qc-card__price strong { font-size: 0.9375rem; font-weight: 800; }
@@ -212,12 +213,25 @@
 
 .mobile-search__field .mobile-search__icon { color: var(--color-muted); }
 
+/* Declarations on the product page: label and value side by side, stacked on phones. */
+.qc-facts { display: grid; gap: 8px; margin: 0; font-size: 0.875rem; }
+.qc-facts div { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 4px 16px; }
+.qc-facts dt { color: var(--color-muted); font-weight: 600; }
+.qc-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 479.98px) { .qc-facts div { grid-template-columns: minmax(0, 1fr); } }
+
+/* Pause or play the moving banners. Two bars, or a triangle once paused. */
+.qc-banner__pause { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.55); }
+.qc-banner__pause span { width: 10px; height: 12px; border-right: 3px solid #fff; border-left: 3px solid #fff; }
+.qc-banner__pause[aria-pressed="true"] span { width: 0; height: 0; margin-left: 3px; border-top: 7px solid transparent; border-bottom: 7px solid transparent; border-right: 0; border-left: 11px solid #fff; }
+
 /* WhatsApp in its own green, small enough not to cover products. */
 body.jm-body .jm-wa-float { width: 46px; height: 46px; background: #1faf54; box-shadow: var(--shadow-lg); }
 body.jm-body .jm-wa-float__pulse { display: none; }
 
 @media (max-width: 991.98px) {
-  .qc-actions .qc-cartbtn__text { display: none; }
+  /* Hidden from view only: it is still the button's name for a screen reader. */
+  .qc-actions .qc-cartbtn__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .qc-cartbtn { padding: 0 12px; }
   .qc-location { margin-left: auto; }
   .qc-actions { margin-left: 0; }
@@ -226,6 +240,8 @@ body.jm-body .jm-wa-float__pulse { display: none; }
   body.jm-body.qc-has-cart .jm-wa-float { bottom: calc(var(--qc-tabbar) + 82px + env(safe-area-inset-bottom)); }
   body.jm-body.qc-has-cart { padding-bottom: calc(var(--qc-tabbar) + 76px + env(safe-area-inset-bottom)); }
   body.qc-pdp-bar-open .qc-cartbar { display: none; }
+  /* Stock sits beside the price, clear of the floating help button on the right. */
+  .jm-pdp-buybox__price-row { flex-wrap: wrap; justify-content: flex-start; }
 }
 
 @media (max-width: 359.98px) {

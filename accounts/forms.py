@@ -104,7 +104,8 @@ class OTPVerifyForm(forms.Form):
 class EmailRegistrationForm(forms.Form):
     """Form for email-based customer registration."""
 
-    email = forms.EmailField(label="Email")
+    # The address becomes the username, which holds 150 characters.
+    email = forms.EmailField(label="Email", max_length=150)
     password = forms.CharField(
         widget=forms.PasswordInput,
         min_length=8,
@@ -236,6 +237,7 @@ class EmailOTPRequestForm(forms.Form):
 
     email = forms.EmailField(
         label="Email address",
+        max_length=150,  # becomes the username of a new shopper
         widget=forms.EmailInput(attrs={"class": "form-control", "placeholder": "you@example.com"}),
     )
 
@@ -250,12 +252,11 @@ class EmailOTPVerifyForm(forms.Form):
     otp_code = forms.CharField(
         max_length=6,
         min_length=6,
-        label="4-Digit OTP Code",
+        label="6-digit code",
         widget=forms.TextInput(attrs={
             "class": "form-control text-center fs-2 letter-spacing-lg",
-            "placeholder": "• • • •",
+            "placeholder": "• • • • • •",
             "autocomplete": "one-time-code",
-            "maxlength": "4",
         }),
     )
 

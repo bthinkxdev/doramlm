@@ -9,6 +9,7 @@ from django.urls import include, path
 from portal import views as portal_views
 
 from core import views as core_views
+from dashboard.views import auth as dashboard_auth
 from core.sitemaps import (
     BlogPostSitemap,
     CategorySitemap,
@@ -24,6 +25,8 @@ sitemaps = {
 }
 
 urlpatterns = [
+    # Before the admin's own pages: its sign-in form has no attempt limit.
+    path("admin/login/", dashboard_auth.admin_login_view),
     path("admin/", admin.site.urls),
     path("sitemap.xml", index, {"sitemaps": sitemaps}, name="sitemap-index"),
     path(

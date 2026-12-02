@@ -125,7 +125,7 @@ def member_list(request):
     rows = [
         [
             Cell(m.member_id, url=reverse("dashboard:member-detail", args=[m.pk])),
-            m.full_name,
+            Cell(m.full_name, avatar=m),
             m.sponsor_node.sponsor.member_id if m.sponsor_node.sponsor else "Root",
             status_cell(m.status, m.get_status_display()),
             Cell("Activated" if m.activated_at else "Not activated", tone="ok" if m.activated_at else "wait"),
@@ -144,10 +144,8 @@ def member_list(request):
         blocks=[
             table("", ["Member ID", "Name", "Sponsor", "Status", "Activation", "Identity", "Joined"], rows,
                   page=page_obj, empty="No members match. Create the root member with the bootstrap_root_member command."),
-            forms_block("Register a member", [
-                Action("Register a member", reverse("dashboard:member-register"), "Register", RegisterForm(), collapsed=True)
-            ]) if can_manage else None,
         ],
+        modal_actions=[Action("Register a member", reverse("dashboard:member-register"), "Register", RegisterForm())] if can_manage else (),
     )
 
 
@@ -195,6 +193,7 @@ def member_detail(request, pk: int):
     sponsor, position = member.sponsor_node.sponsor, member.position
     blocks = [
         details("Profile", [
+            ("Photo", Cell("", avatar=member, avatar_size="xl")),
             ("Member ID", member.member_id), ("Name", member.full_name), ("Username", member.user.username),
             ("Email", member.email), ("Mobile", member.mobile), ("Referral code", member.referral_code),
             ("Status", status_cell(member.status, member.get_status_display())),

@@ -8,6 +8,7 @@
  *   data-autosubmit              submit the form when the value changes
  *   data-require="#id"           submit only when that field is not blank
  *   data-clear="#id"             empty that field, then submit
+ *   data-dialog-open="id"       open that <dialog> as a pop-up; data-dialog-close closes the one it is in
  *   data-print / data-click="#id"
  *   data-fallback-src="url"      replacement for an image that fails to load
  */
@@ -19,6 +20,22 @@
     if (raw === null) return element;
     return /^-?\d+$/.test(raw) ? Number(raw) : raw;
   }
+
+  /* Pop-ups: a button opens the <dialog> it names; the close button or a click outside closes it. */
+  document.addEventListener('click', function (event) {
+    var opener = event.target.closest('[data-dialog-open]');
+    if (opener) {
+      var dialog = document.getElementById(opener.getAttribute('data-dialog-open'));
+      if (dialog && dialog.showModal) dialog.showModal();
+      return;
+    }
+    if (event.target.closest('[data-dialog-close]')) {
+      var open = event.target.closest('dialog');
+      if (open) open.close();
+      return;
+    }
+    if (event.target.tagName === 'DIALOG') event.target.close();
+  });
 
   document.addEventListener('submit', function (event) {
     var form = event.target;

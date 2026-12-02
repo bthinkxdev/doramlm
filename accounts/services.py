@@ -153,8 +153,7 @@ def verify_otp(*, phone: str, otp_code: str, purpose: str) -> OTPRequest:
     """
     Validate an OTP and mark it as used on success.
 
-    Failed attempts are persisted outside a wrapping atomic block so that
-    attempt_count increments survive raised OTPMismatchError.
+    The row is locked while counting, so parallel guesses cannot exceed the attempt limit.
 
     Params:
         phone: Phone number the OTP was sent to.
@@ -168,36 +167,37 @@ def verify_otp(*, phone: str, otp_code: str, purpose: str) -> OTPRequest:
         OTPMaxAttemptsError: Too many failed attempts.
         OTPMismatchError: Code does not match hash.
     """
-    normalized_phone = _normalize_phone(phone)
-    otp_request = (
-        OTPRequest.objects.filter(phone=normalized_phone, purpose=purpose)
-        .order_by("-created_at")
-        .first()
-    )
-    if otp_request is None:
-        raise OTPMismatchError("No active OTP found for this phone and purpose.")
-
-    if otp_request.is_used:
-        raise OTPAlreadyUsedError("This OTP has already been used.")
-
-    if timezone.now() > otp_request.expires_at:
-        raise OTPExpiredError("This OTP has expired.")
-
     max_attempts = settings.ACCOUNTS_OTP_MAX_ATTEMPTS
-    if otp_request.attempt_count >= max_attempts:
-        raise OTPMaxAttemptsError(f"Maximum {max_attempts} verification attempts exceeded.")
-
-    if not check_password(otp_code, otp_request.otp_hash):
-        OTPRequest.objects.filter(pk=otp_request.pk).update(
-            attempt_count=otp_request.attempt_count + 1,
+    too_many = f"Maximum {max_attempts} verification attempts exceeded."
+    with transaction.atomic():
+        otp_request = (
+            OTPRequest.objects.select_for_update()
+            .filter(phone=_normalize_phone(phone), purpose=purpose)
+            .order_by("-created_at", "-id")
+            .first()
         )
-        otp_request.refresh_from_db()
-        if otp_request.attempt_count >= max_attempts:
-            raise OTPMaxAttemptsError(f"Maximum {max_attempts} verification attempts exceeded.")
-        raise OTPMismatchError("The OTP code is incorrect.")
-
-    otp_request.is_used = True
-    otp_request.save(update_fields=["is_used", "updated_at"])
+        if otp_request is None:
+            error = OTPMismatchError("No active OTP found for this phone and purpose.")
+        elif otp_request.is_used:
+            error = OTPAlreadyUsedError("This OTP has already been used.")
+        elif timezone.now() > otp_request.expires_at:
+            error = OTPExpiredError("This OTP has expired.")
+        elif otp_request.attempt_count >= max_attempts:
+            error = OTPMaxAttemptsError(too_many)
+        elif not check_password(otp_code, otp_request.otp_hash):
+            otp_request.attempt_count += 1
+            otp_request.save(update_fields=["attempt_count", "updated_at"])
+            error = (
+                OTPMaxAttemptsError(too_many)
+                if otp_request.attempt_count >= max_attempts
+                else OTPMismatchError("The OTP code is incorrect.")
+            )
+        else:
+            error = None
+            otp_request.is_used = True
+            otp_request.save(update_fields=["is_used", "updated_at"])
+    if error:  # raised outside the transaction so the attempt count is kept
+        raise error
     return otp_request
 
 

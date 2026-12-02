@@ -19,13 +19,13 @@ def get_cart_for_request(*, request: HttpRequest) -> Optional[Cart]:
     """
     Resolve the persistent cart for the current request (guest or authenticated).
 
+    Reading never creates a session: only adding to a cart does, so browsing writes nothing.
+
     Query guarantee: at most 1 SELECT on cart_cart per request (request-scoped cache).
     """
     if hasattr(request, _CART_CACHE_ATTR):
         return getattr(request, _CART_CACHE_ATTR)
 
-    if not request.session.session_key:
-        request.session.create()
     session_key = request.session.session_key
 
     cart = None

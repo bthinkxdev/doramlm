@@ -87,7 +87,7 @@ class IndiaPostClient:
     @property
     def _token_cache_key(self) -> str:
         #scoped per host + user so test and production tokens can never be mixed up
-        scope = hashlib.sha1(f"{self.base_url}|{self.username}".encode()).hexdigest()[:12]
+        scope = hashlib.sha1(f"{self.base_url}|{self.username}".encode(), usedforsecurity=False).hexdigest()[:12]
         return f"indiapost_access_token:{scope}"
 
     def _require_config(self) -> None:

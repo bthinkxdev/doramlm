@@ -129,6 +129,18 @@
     </div>
   </div>
 
+  {% if product.country_of_origin or product.manufacturer_details %}
+  <section class="jm-pdp-section mt-4 pt-4 border-top" aria-labelledby="product-information">
+    <h2 class="section-title h5 mb-3" id="product-information">{% trans "Product information" %}</h2>
+    <dl class="qc-facts">
+      {% if product.pack_size %}<div><dt>{% trans "Net quantity" %}</dt><dd>{{ product.pack_size }}</dd></div>{% endif %}
+      {% if product.country_of_origin %}<div><dt>{% trans "Country of origin" %}</dt><dd>{{ product.country_of_origin }}</dd></div>{% endif %}
+      {% if product.manufacturer_details %}<div><dt>{% trans "Manufacturer, packer or importer" %}</dt><dd>{{ product.manufacturer_details }}</dd></div>{% endif %}
+      {% if site_settings.legal_name %}<div><dt>{% trans "Sold by" %}</dt><dd>{{ site_settings.legal_name }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  {% endif %}
+
   {% if product.specifications.all %}
   <section class="jm-pdp-section mt-4 mt-lg-5 pt-4 border-top">
     <div class="row g-4">

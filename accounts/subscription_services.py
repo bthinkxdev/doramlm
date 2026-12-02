@@ -23,6 +23,7 @@ from cart.models import Cart, CartItem
 from catalog.selectors import get_variant_price
 from checkout.services import create_checkout_session, place_order, update_checkout_session
 from core.selectors import get_default_currency
+from core.sessions import live_session_key
 from recurring.models import RecurrenceStatus, RecurringSchedule
 
 WISHLIST_SHARE_SALT = "accounts.wishlist-share"
@@ -128,8 +129,7 @@ def execute_subscription_recurrence(*, schedule: RecurringSchedule) -> object:
 @transaction.atomic
 def get_or_create_wishlist(*, request: HttpRequest) -> Wishlist:
     """Return the persistent wishlist for the current user or guest session."""
-    if not request.session.session_key:
-        request.session.create()
+    session_key = live_session_key(request)
 
     if request.user.is_authenticated and hasattr(request.user, "customer_profile"):
         wishlist, _ = Wishlist.objects.get_or_create(
@@ -137,12 +137,18 @@ def get_or_create_wishlist(*, request: HttpRequest) -> Wishlist:
         )
         return wishlist
 
-    return Wishlist.objects.get_or_create(session_key=request.session.session_key)[0]
+    return Wishlist.objects.get_or_create(session_key=session_key)[0]
 
 
 @transaction.atomic
 def add_to_wishlist(*, wishlist: Wishlist, product_id: int) -> WishlistItem:
     """Add a product to a wishlist."""
+    from django.http import Http404
+
+    from catalog.models import Product
+
+    if not Product.objects.filter(pk=product_id, is_active=True).exists():
+        raise Http404("Product not found.")
     item, _ = WishlistItem.objects.get_or_create(wishlist=wishlist, product_id=product_id)
     return item
 

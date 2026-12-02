@@ -19,7 +19,7 @@ sudo install -d -o dora -g dora    -m 0700 /var/backups/dora
 sudo install -d -o root  -g www-data -m 0750 /etc/dora
 ```
 
-Copy the code into `/srv/dora/app`. Do **not** copy `.env`, `db.sqlite3`, `media/`,
+Copy the code into `/srv/dora/app`. Do **not** copy `.env`, any `*.sqlite3` file, `media/`,
 `private_media/`, `*.pem`, `_backup/`, `.localdev/` or `.venv/`.
 
 ## 2. Database and Redis
@@ -36,6 +36,7 @@ persistence (`appendonly yes`) and set `maxmemory-policy noeviction`.
 
 ```bash
 sudo python3 -m venv /srv/dora/venv
+sudo /srv/dora/venv/bin/pip install --upgrade pip setuptools     # the bundled versions have known flaws
 sudo /srv/dora/venv/bin/pip install -r /srv/dora/app/requirements.txt -c /srv/dora/app/requirements.lock
 ```
 

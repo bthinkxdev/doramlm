@@ -83,7 +83,10 @@
 {% endif %}
 {% endwith %}
 
-{% if site_settings.whatsapp_digits %}
+{# Not on checkout or the cart, where it would sit on top of the order form. #}
+{% with app=request.resolver_match.app_name %}
+{% if site_settings.whatsapp_digits and app != 'checkout' and app != 'cart' and app != 'accounts' %}
+<aside aria-label="{% trans 'Help' %}">
 <a class="jm-wa-float"
   href="https://wa.me/{{ site_settings.whatsapp_digits }}?text={{ 'Hello, I have an enquiry.'|urlencode }}"
   target="_blank" rel="noopener noreferrer" aria-label="{% trans 'WhatsApp enquiry' %}">
@@ -93,13 +96,15 @@
       d="M20.52 3.48A11.86 11.86 0 0 0 12.04 0C5.5 0 .16 5.34.16 11.88c0 2.1.55 4.14 1.6 5.95L0 24l6.35-1.66a11.86 11.86 0 0 0 5.69 1.45h.01c6.54 0 11.88-5.34 11.88-11.88 0-3.17-1.24-6.16-3.41-8.43zM12.05 21.1h-.01a9.2 9.2 0 0 1-4.69-1.28l-.34-.2-3.77.99 1.01-3.67-.22-.38a9.2 9.2 0 0 1-1.41-4.9c0-5.08 4.14-9.22 9.23-9.22 2.46 0 4.78.96 6.52 2.7a9.16 9.16 0 0 1 2.7 6.53c0 5.09-4.14 9.23-9.22 9.23zm5.06-6.91c-.28-.14-1.64-.81-1.9-.9-.25-.1-.44-.14-.62.14-.19.28-.72.9-.88 1.08-.16.19-.33.21-.61.07-.28-.14-1.18-.43-2.25-1.39-.83-.74-1.39-1.65-1.55-1.93-.16-.28-.02-.43.12-.57.13-.13.28-.33.42-.5.14-.16.19-.28.28-.47.1-.19.05-.35-.02-.5-.07-.14-.62-1.49-.85-2.04-.22-.53-.45-.46-.62-.47h-.53c-.19 0-.5.07-.76.35-.26.28-1 1-1 2.43s1.02 2.82 1.16 3.01c.14.19 2.01 3.07 4.87 4.31.68.29 1.21.47 1.62.6.68.21 1.3.18 1.79.11.55-.08 1.64-.67 1.87-1.32.23-.65.23-1.2.16-1.32-.07-.11-.25-.18-.53-.32z" />
   </svg>
 </a>
+</aside>
 {% endif %}
+{% endwith %}
 
 <div class="mobile-search d-lg-none" id="mobile-search-overlay" aria-hidden="true">
   <div class="mobile-search__backdrop" data-search-dismiss></div>
   <div class="mobile-search__sheet" role="dialog" aria-modal="true" aria-label="{% trans 'Search' %}">
     <div class="mobile-search__bar">
-      <span class="mobile-search__field">
+      <form class="mobile-search__field" action="{% url 'catalog:plp' %}" method="get" role="search" data-require="#mobile-search-input">
         <svg class="mobile-search__icon" aria-hidden="true"><use href="{{ icons }}#search"></use></svg>
         <input type="search" id="mobile-search-input" name="q" class="mobile-search__input"
           placeholder="{% trans 'Search for products' %}" hx-get="{% url 'catalog:search-suggest' %}"
@@ -109,7 +114,7 @@
         <button type="button" class="mobile-search__clear" id="mobile-search-clear" aria-label="{% trans 'Clear' %}" hidden>
           <svg width="18" height="18" aria-hidden="true"><use href="{{ icons }}#close"></use></svg>
         </button>
-      </span>
+      </form>
       <button type="button" class="mobile-search__cancel" data-search-dismiss>{% trans "Cancel" %}</button>
     </div>
     <div class="mobile-search__results" id="mobile-search-results" role="listbox" aria-label="{% trans 'Search results' %}"></div>

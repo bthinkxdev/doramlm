@@ -1,13 +1,16 @@
 {% extends "portal/base.html" %}
-{% load money %}
+{% load money avatars %}
 
 {% block title %}Home{% endblock %}
 
 {% block content %}
 <div class="page-title">
-  <div>
-    <p class="eyebrow">{{ member_record.member_id }}</p>
-    <h1>{{ member_record.full_name }}</h1>
+  <div class="person">
+    {% avatar member_record "lg" %}
+    <div>
+      <p class="eyebrow">{{ member_record.member_id }}</p>
+      <h1>{{ member_record.full_name }}</h1>
+    </div>
   </div>
   <div class="d-flex flex-wrap gap-2">
     <span class="pill {% if member_record.status == 'active' %}pill--ok{% else %}pill--bad{% endif %}">Account {{ member_record.get_status_display|lower }}</span>

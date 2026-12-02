@@ -1,6 +1,6 @@
 # Final engineering report
 
-Dora LLM, 30 November 2026.
+Dora LLM, 30 November 2026, updated 1 December 2026.
 
 ## Status in one paragraph
 
@@ -11,14 +11,21 @@ live is blocked by: Razorpay not verified in test mode, the Linux deployment nev
 Redis and email not verified, and no legal or tax approval. Compensation, withdrawals and token
 redemption are switched off.
 
+## Action needed now
+
+**The GitHub repository was found to be public with a copy of the customer database, including
+live payment keys, in its first commit.** The steps are in
+`doramlm-archive/URGENT-public-repository.txt`. Until they are done, treat that data and those keys
+as exposed.
+
 ## Action needed soon
 
 1. **Rotate exposed secrets.** `Secondkey.pem` (a private key), the original database (which
    stored the Razorpay secret) and a zip of the original project (secrets included) are now in
    `doramlm-archive/`, beside the project folder. `.env` holds real credentials, including an old
    database password in a comment. Rotate all of these and keep them out of any repository.
-2. **Free space on drive C:** on the development machine (about 200 MB left). It prevented
-   Docker and Linux testing.
+2. **Run the Docker and Linux checks.** A full drive C: on the development machine prevented
+   them on 30 November; it had 18 GB free on 1 December.
 3. **Move the development machine to PostgreSQL.** Its `.env` currently uses the temporary
    SQLite mode (`db.temp.sqlite3`, a migrated copy of the original data; see the
    [README](../README.md)). That mode lacks row locks and the database protections, so take no
@@ -141,13 +148,27 @@ passwords, give each person the smallest role, turn on the second approver setti
 more than one administrator, and reconsider before going live. The two unused database tables that
 held authenticator keys remain until the owner agrees to drop them.
 
-Gaps: the Django admin allows inline scripts; some CDN libraries load without integrity hashes;
-no penetration test or formal ASVS review; database role is not split between migration and
+Gaps: the Django admin allows inline scripts; the text editor on size charts loads its own parts
+from a pinned public path without integrity hashes; no penetration test or formal ASVS review; database role is not split between migration and
 runtime; secure off-server backup storage is not set up.
+
+## Audit of 1 December 2026
+
+| Area | Fixed |
+|---|---|
+| Access and abuse | Django admin sign-in now uses the limited sign-in; API and contact limits no longer trust a forged address header; limits on code resend, password reset, newsletter, contact, checkout and coupons; "verified purchase" reviews require a delivered order; staff sign-out needs a form post; open redirect on the newsletter |
+| Injection and leakage | Sales export cannot start a spreadsheet formula; only pinned library versions with integrity hashes may load; partial page updates run only scripts the server vouched for; Django admin hides stored secrets; the settings loader no longer prints `.env` lines |
+| Crashes | Unexpected request shapes and values, an expired session cookie on cart and wishlist, missing products, over-long checkout text, the NUL character, the nightly recurring task |
+| Broken controls | Resend code, search from a phone keyboard, invoice download and print |
+| Accessibility | Names and labels, contrast, tap targets, headings, landmarks, a pause button for moving banners |
+| Disclosure fields | Country of origin and manufacturer per product; business name, address and grievance officer in Settings (migrations `catalog.0029`, `core.0030`, add-only) |
+
+Still open: subscriptions (an unfinished part of the original shop: nothing links to it, creating
+one fails and its orders could not be paid); policy page wording; disclosure values to be entered.
 
 ## 14 and 15. Tests and results
 
-446 automated tests pass. The layout audit and 45 browser checks passed before the dashboard became
+488 automated tests pass. The layout audit and 45 browser checks passed before the dashboard became
 the landing page; 58 browser checks passed after it. Details and everything not
 tested: [TEST_REPORT.md](TEST_REPORT.md).
 

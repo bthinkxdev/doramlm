@@ -34,6 +34,7 @@ class Member(TimeStampedModel):
     full_name = models.CharField(max_length=150)
     email = models.EmailField()
     mobile = models.CharField(max_length=15)
+    photo = models.ImageField(upload_to="members/photos/", blank=True, help_text="Profile picture shown in the network.")
     status = models.CharField(max_length=12, choices=MemberStatus.choices, default=MemberStatus.ACTIVE, db_index=True)
     is_root = models.BooleanField(default=False)
     activated_at = models.DateTimeField(null=True, blank=True, db_index=True)

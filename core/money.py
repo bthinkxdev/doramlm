@@ -12,6 +12,11 @@ from decimal import Decimal
 BPS_DENOMINATOR = 10_000
 
 
+# Upper bounds for values typed into forms, far above real use and safely inside the database.
+MONEY_DIGITS = 14  # rupees with two decimals, up to 999,999,999,999.99
+MAX_UNITS = 1_000_000_000  # points and tokens
+
+
 def to_paise(rupees: Decimal) -> int:
     """Convert a rupee amount to paise, refusing sub-paisa precision instead of rounding it."""
     if isinstance(rupees, float):

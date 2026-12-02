@@ -1,18 +1,18 @@
 {% load static %}
 <nav id="topbar" class="navbar bg-white border-bottom fixed-top topbar px-3">
-  <button id="toggleBtn" class="d-none d-lg-inline-flex btn btn-light btn-icon btn-sm" type="button">
-    <i class="ti ti-layout-sidebar-left-expand"></i>
+  <button id="toggleBtn" class="d-none d-lg-inline-flex btn btn-light btn-icon btn-sm" type="button" aria-label="Collapse or expand the menu">
+    <i class="ti ti-layout-sidebar-left-expand" aria-hidden="true"></i>
   </button>
-  <button id="mobileBtn" class="btn btn-light btn-icon btn-sm d-lg-none me-2" type="button">
-    <i class="ti ti-layout-sidebar-left-expand"></i>
+  <button id="mobileBtn" class="btn btn-light btn-icon btn-sm d-lg-none me-2" type="button" aria-label="Open the menu">
+    <i class="ti ti-layout-sidebar-left-expand" aria-hidden="true"></i>
   </button>
 
   <div>
     <ul class="list-unstyled d-flex align-items-center mb-0 gap-1">
       <li>
         <a class="position-relative btn-icon btn-sm btn-light btn rounded-circle" data-bs-toggle="dropdown"
-           aria-expanded="false" href="#" role="button">
-          <i class="ti ti-bell fs-5"></i>
+           aria-expanded="false" href="#" role="button" aria-label="Notifications{% if dashboard_unread_count %}, {{ dashboard_unread_count }} unread{% endif %}">
+          <i class="ti ti-bell fs-5" aria-hidden="true"></i>
           {% if dashboard_unread_count %}
           <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger mt-2 ms-n2">
             {{ dashboard_unread_count }}
@@ -39,8 +39,8 @@
       </li>
 
       <li class="ms-3 dropdown">
-        <a href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-          <span class="avatar avatar-sm avatar-primary rounded-circle">
+        <a href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Your account: {{ request.user.get_username }}">
+          <span class="avatar avatar-sm avatar-primary rounded-circle" aria-hidden="true">
             <span class="avatar-initials rounded-circle">{{ request.user.get_username|slice:":1"|upper }}</span>
           </span>
         </a>
@@ -57,7 +57,9 @@
           <div class="p-2 small">
             <a href="{% url 'dashboard:settings' %}" class="dropdown-item rounded"><i class="ti ti-settings me-2"></i>Settings</a>
             <a href="/admin/" class="dropdown-item rounded"><i class="ti ti-shield-lock me-2"></i>Django Admin</a>
-            <a href="{% url 'dashboard:logout' %}" class="dropdown-item rounded text-danger"><i class="ti ti-logout me-2"></i>Log out</a>
+            <form method="post" action="{% url 'dashboard:logout' %}">{% csrf_token %}
+              <button type="submit" class="dropdown-item rounded text-danger"><i class="ti ti-logout me-2"></i>Log out</button>
+            </form>
           </div>
         </div>
       </li>

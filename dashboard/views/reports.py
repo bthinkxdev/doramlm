@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import csv
+import logging
 from datetime import date, datetime, timedelta
 
 from django.contrib import messages
@@ -11,6 +11,8 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from audit import services as audit
+from core.csv_export import csv_response
 from dashboard.access import dashboard_required
 from reports.selectors import (
     get_admin_dashboard_summary,
@@ -21,12 +23,26 @@ from reports.selectors import (
 )
 from reports.services import aggregate_daily_reports
 
+logger = logging.getLogger(__name__)
+
+# The screen draws one point per day, so the span it accepts is limited.
+MAX_REPORT_DAYS = 366
+EARLIEST_REPORT_DATE = date(2000, 1, 1)
+
 
 def _parse_date(value: str, default: date) -> date:
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
     except (ValueError, TypeError):
         return default
+
+
+def _selected_range(start_str: str, end_str: str) -> tuple[date, date]:
+    """A start and end that are in order, not in the future and not absurdly old."""
+    today = timezone.localdate()
+    end = max(min(_parse_date(end_str, today), today), EARLIEST_REPORT_DATE)
+    start = _parse_date(start_str, today - timedelta(days=31))
+    return max(min(start, end), EARLIEST_REPORT_DATE), end
 
 
 @dashboard_required
@@ -49,14 +65,8 @@ def reports_view(request: HttpRequest) -> HttpResponse:
         start_str = request.session.get("reports_start", "")
         end_str = request.session.get("reports_end", "")
         
-    start = _parse_date(start_str, today - timedelta(days=31))
-    end = _parse_date(end_str, today)
-    
-    #safeguard against future dates
-    if end > today:
-        end = today
-    if start > end:
-        start = end
+    start, end = _selected_range(start_str, end_str)
+    start = max(start, end - timedelta(days=MAX_REPORT_DAYS - 1))
 
     state_filter = request.GET.get("state", "").strip()
     hsn_code_filter = request.GET.get("hsn_code", "").strip()
@@ -157,18 +167,11 @@ def reports_view(request: HttpRequest) -> HttpResponse:
 @dashboard_required
 def reports_export_csv(request: HttpRequest) -> HttpResponse:
     """Export daily sales in the selected range as CSV."""
-    today = timezone.localdate()
-    start_str = request.GET.get("start") or request.session.get("reports_start", "")
-    end_str = request.GET.get("end") or request.session.get("reports_end", "")
-    
-    end = _parse_date(end_str, today)
-    start = _parse_date(start_str, today - timedelta(days=31))
-    
-    if end > today:
-        end = today
-    if start > end:
-        start = end
-        
+    start, end = _selected_range(
+        request.GET.get("start") or request.session.get("reports_start", ""),
+        request.GET.get("end") or request.session.get("reports_end", ""),
+    )
+
     state_filter = request.GET.get("state", "").strip()
     hsn_code_filter = request.GET.get("hsn_code", "").strip()
     
@@ -188,36 +191,32 @@ def reports_export_csv(request: HttpRequest) -> HttpResponse:
 
     items = items.order_by("-order__created_at", "id")
 
-    response = HttpResponse(content_type="text/csv")
-    response["Content-Disposition"] = f'attachment; filename="sales_details_{start}_{end}.csv"'
-    writer = csv.writer(response)
-    writer.writerow([
-        "Date", "Order ID", "SKU", "HSN Code", "Quantity", 
-        "Unit Price", "Total Price", "Customer Name", "Phone", 
-        "Address", "City", "State", "Pincode"
-    ])
-    
-    for item in items:
-        order = item.order
-        addr = order.delivery_address_snapshot or {}
-        address_line = f"{addr.get('line1', '')} {addr.get('line2', '')}".strip()
-        
-        writer.writerow([
-            order.created_at.strftime("%Y-%m-%d %H:%M:%S"),
-            order.order_number,
-            item.product.sku,
-            item.product.hsn_code or "",
-            item.quantity,
-            item.unit_price,
-            item.quantity * item.unit_price,
-            addr.get("name", ""),
-            addr.get("phone", ""),
-            address_line,
-            addr.get("city", ""),
-            addr.get("state", ""),
-            addr.get("pincode", ""),
-        ])
-    return response
+    def rows():
+        for item in items.iterator(chunk_size=500):
+            order = item.order
+            addr = order.delivery_address_snapshot or {}
+            yield [
+                order.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+                order.order_number,
+                item.product.sku,
+                item.product.hsn_code or "",
+                item.quantity,
+                item.unit_price,
+                item.quantity * item.unit_price,
+                addr.get("name", ""),
+                addr.get("phone", ""),
+                f"{addr.get('line1', '')} {addr.get('line2', '')}".strip(),
+                addr.get("city", ""),
+                addr.get("state", ""),
+                addr.get("pincode", ""),
+            ]
+
+    audit.record(action="report.sales_exported", request=request, after={"from": str(start), "to": str(end)})
+    header = [
+        "Date", "Order ID", "SKU", "HSN Code", "Quantity", "Unit Price", "Total Price",
+        "Customer Name", "Phone", "Address", "City", "State", "Pincode",
+    ]
+    return csv_response(f"sales_details_{start}_{end}.csv", header, rows())
 
 
 @dashboard_required
@@ -228,6 +227,7 @@ def reports_recompute(request: HttpRequest) -> HttpResponse:
     try:
         aggregate_daily_reports(report_date=target)
         messages.success(request, f"Reports recomputed for {target}.")
-    except Exception as exc:  # noqa: BLE001 - surface any aggregation failure to admin
-        messages.error(request, f"Recompute failed: {exc}")
+    except Exception:  # noqa: BLE001 - tell the administrator; the detail goes to the log
+        logger.exception("Report recompute failed for %s", target)
+        messages.error(request, "The report could not be recomputed. The details are in the server log.")
     return redirect("dashboard:reports")

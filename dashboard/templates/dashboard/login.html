@@ -9,11 +9,11 @@
   <link href="{% static 'ui/css/tokens.css' %}" rel="stylesheet">
   <link href="{% static 'ui/css/components.css' %}" rel="stylesheet">
   <link href="{% static 'ui/css/utilities.css' %}" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css" rel="stylesheet" integrity="sha384-XAeMOW3g/ahgKWjRcH7Xp+LVEQ/hkKrV0zkAUTnFwlaWK1aXfd9vVufdwqr/836i" crossorigin="anonymous" />
   <link href="{% static 'dashboard/css/dashboard.css' %}" rel="stylesheet" />
 </head>
 <body>
-  <div class="container d-flex align-items-center justify-content-center min-vh-100">
+  <main class="container d-flex align-items-center justify-content-center min-vh-100">
     <div class="card" style="max-width: 420px; width: 100%;">
       <div class="card-body p-5">
         <div class="text-center mb-4">
@@ -35,19 +35,19 @@
           <input type="hidden" name="next" value="{{ next }}" />
           <div class="mb-3">
             <label for="email" class="form-label">Email or username</label>
-            <input id="email" name="email" type="text" class="form-control" placeholder="name@example.com" required autofocus />
+            <input id="email" name="email" type="text" class="form-control" placeholder="name@example.com" autocomplete="username" required autofocus />
             <div class="invalid-feedback">Please enter your email or username.</div>
           </div>
           <div class="mb-3">
             <label for="password" class="form-label">Password</label>
-            <input id="password" name="password" type="password" class="form-control" placeholder="Password" required />
+            <input id="password" name="password" type="password" class="form-control" placeholder="Password" autocomplete="current-password" required />
             <div class="invalid-feedback">Please enter your password.</div>
           </div>
           <button class="btn btn-primary w-100" type="submit">Sign in</button>
         </form>
       </div>
     </div>
-  </div>
+  </main>
   <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/widgets.js' %}"></script>
 <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/actions.js' %}"></script>
   <script nonce="{{ csp_nonce }}" src="{% static 'dashboard/js/dashboard.js' %}"></script>

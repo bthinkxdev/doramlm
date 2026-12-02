@@ -156,6 +156,18 @@ class Product(TimeStampedModel):
         verbose_name="Pack size",
         help_text="Shown under the name in the shop, e.g. 1 L, 500 g or Pack of 3.",
     )
+    country_of_origin = models.CharField(
+        max_length=60,
+        blank=True,
+        verbose_name="Country of origin",
+        help_text="Shown on the product page. Indian e-commerce rules require it.",
+    )
+    manufacturer_details = models.CharField(
+        max_length=500,
+        blank=True,
+        verbose_name="Manufacturer, packer or importer",
+        help_text="Name and address, as printed on the pack. Shown on the product page.",
+    )
     slug = models.SlugField(
         max_length=255,
         unique=True,

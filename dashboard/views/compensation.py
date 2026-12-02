@@ -29,7 +29,7 @@ from compensation.models import (
 )
 from compensation.services import binary, earnings, plans
 from core.csv_export import csv_response
-from core.money import format_inr, from_paise, to_paise
+from core.money import MAX_UNITS, MONEY_DIGITS, format_inr, from_paise, to_paise
 from dashboard.access import has_admin_perm, require_admin
 from dashboard.ops import (
     Action,
@@ -138,11 +138,13 @@ class RulesForm(ActionForm):
                 expiry_days = int(parts[6]) if len(parts) > 6 and parts[6] else 0
                 first_day = date.fromisoformat(parts[7]) if len(parts) > 7 and parts[7] else None
                 last_day = date.fromisoformat(parts[8]) if len(parts) > 8 and parts[8] else None
-                if expiry_days < 0 or len(parts) > 9 or (first_day and last_day and last_day < first_day):
+                if not 0 <= expiry_days <= 36500 or len(parts) > 9 or (first_day and last_day and last_day < first_day):
+                    raise ValueError
+                if any(day and not 2000 <= day.year <= 2999 for day in (first_day, last_day)):
                     raise ValueError
                 if criterion not in RowCriterion.values or reward_type not in RewardType.values or needs not in Requirement.values:
                     raise ValueError
-                if reward < 0 or min_pv < 0 or not 1 <= row <= 30:
+                if not 0 <= reward <= MAX_UNITS or not 0 <= min_pv <= MAX_UNITS or not 1 <= row <= 30:
                     raise ValueError
                 if reward_type == "token" and reward != reward.to_integral_value():
                     raise ValueError
@@ -205,6 +207,15 @@ def _rules_text(version):
     return referral, rows
 
 
+def _setting_text(version, name: str):
+    """A saved plan setting as a person reads it: the choice's label, Yes or No, or the value."""
+    value = getattr(version, name)
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    display = getattr(version, f"get_{name}_display", None)
+    return display() if display else value
+
+
 _STEPS = {
     "draft": [("testing", "Move to testing"), ("pending_approval", "Submit for approval"), ("retired", "Retire")],
     "testing": [("draft", "Back to draft"), ("pending_approval", "Submit for approval"), ("retired", "Retire")],
@@ -262,8 +273,7 @@ def plan_version(request, pk: int):
             Action("Plan settings", url, "Save settings", SettingsForm(instance=version), {"target": "settings"}),
         ]))
     else:
-        form = SettingsForm(instance=version)
-        blocks.append(details("Settings", [(f.label, f.field.widget.format_value(f.value()) if not isinstance(f.value(), bool) else ("Yes" if f.value() else "No")) for f in form]))
+        blocks.append(details("Settings", [(f.label, _setting_text(version, f.name)) for f in SettingsForm(instance=version)]))
     return page(request, title=str(version), section="compensation", blocks=blocks, actions=[link("All plans", "dashboard:plan-list")])
 
 
@@ -310,8 +320,8 @@ class ProductForm(ActionForm):
     referral_eligible = forms.BooleanField(required=False)
     commissionable_percent = forms.DecimalField(min_value=0, max_value=100, decimal_places=2, initial=100, label="Commissionable share of price (%)")
     binary_eligible = forms.BooleanField(required=False)
-    bv_rupees = forms.DecimalField(min_value=0, decimal_places=2, initial=0, label="Business volume per unit (₹)")
-    pv = forms.IntegerField(min_value=0, initial=0, label="Personal volume points per unit")
+    bv_rupees = forms.DecimalField(min_value=0, max_digits=MONEY_DIGITS, decimal_places=2, initial=0, label="Business volume per unit (₹)")
+    pv = forms.IntegerField(min_value=0, max_value=MAX_UNITS, initial=0, label="Personal volume points per unit")
     token_redeemable = forms.BooleanField(required=False)
 
 

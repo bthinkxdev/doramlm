@@ -18,14 +18,14 @@
       </div>
       <div class="card-body">
         <div class="mb-4">
-          <h6 class="text-muted text-uppercase mb-1" style="font-size: 0.75rem;">Contact Information</h6>
+          <h2 class="h6 text-muted text-uppercase mb-1" style="font-size: 0.75rem;">Contact Information</h2>
           <p class="mb-0"><strong>Email:</strong> <a href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a></p>
           <p class="mb-0 text-muted small"><strong>Received:</strong> {{ inquiry.created_at|date:"F j, Y, g:i a" }}</p>
         </div>
 
 
         <div>
-          <h6 class="text-muted text-uppercase mb-1" style="font-size: 0.75rem;">Message</h6>
+          <h2 class="h6 text-muted text-uppercase mb-1" style="font-size: 0.75rem;">Message</h2>
           <div class="p-3 bg-light rounded" style="white-space: pre-wrap; font-size: 0.95rem;">{{ inquiry.message }}</div>
         </div>
       </div>

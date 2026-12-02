@@ -5,20 +5,22 @@ from __future__ import annotations
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core import meta_pixel
+from core.decorators import rate_limit
+from core.redirects import safe_next
 from marketing.forms import NewsletterSignupForm
 from marketing.services import subscribe_newsletter
 
 
 @require_POST
+@rate_limit("newsletter", limit=20, window=3600)
 def newsletter_subscribe_view(request: HttpRequest) -> HttpResponse:
     """Subscribe an email to the newsletter from the homepage form."""
-    referer = request.META.get("HTTP_REFERER", "/")
-    if "#" in referer:
-        referer = referer.split("#")[0]
-    redirect_url = f"{referer}#newsletter"
+    referer = request.META.get("HTTP_REFERER", "").split("#")[0]
+    redirect_url = f"{safe_next(request, referer, reverse('cms:homepage'))}#newsletter"
 
     is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accepts("application/json")
 

@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load avatars static %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -19,6 +19,7 @@
   <header class="app-header">
     <a class="app-brand" href="{% url 'portal:home' %}"><img src="{{ brand_logo }}" alt="" width="32" height="32"><span>{{ brand_name }}</span></a>
     <div class="app-header__actions">
+      {% if member %}<a class="icon-link icon-link--person" href="{% url 'portal:profile' %}" aria-label="Your account: {{ member.full_name }}">{% avatar member "xs" %}</a>{% endif %}
       <a class="icon-link" href="{% url 'portal:notifications' %}">Alerts{% if unread_count %} <span class="count">{{ unread_count }}</span>{% endif %}</a>
       <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="icon-link">Sign out</button></form>
     </div>

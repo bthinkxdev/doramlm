@@ -39,12 +39,15 @@ from accounts.services import (
     verify_otp,
 )
 from core import image_captcha, meta_pixel
+from core.decorators import rate_limit
 from core.exceptions import BusinessError
 from core.middleware import get_client_ip
+from core.params import to_int
 from core.redirects import home_url, safe_next
 
 User = get_user_model()
 BACKEND = "django.contrib.auth.backends.ModelBackend"
+OTP_EMAIL_SESSION_KEY = "otp_email"
 
 
 def finish_login(request: HttpRequest, user, next_url: str = "") -> HttpResponse:
@@ -151,6 +154,7 @@ def _otp_page(request, form, next_url, status=200):
 
 @never_cache
 @require_http_methods(["GET", "POST"])
+@rate_limit("email-otp-address", limit=30, window=3600)
 def email_otp_request_view(request: HttpRequest) -> HttpResponse:
     next_url = request.POST.get("next") or request.GET.get("next", "")
     if request.user.is_authenticated:
@@ -174,6 +178,8 @@ def email_otp_request_view(request: HttpRequest) -> HttpResponse:
     except OTPRateLimitError as exc:
         form.add_error(None, str(exc))
         return _otp_page(request, form, next_url, 429)
+    # This browser passed the check for this address, so it may ask for the code again.
+    request.session[OTP_EMAIL_SESSION_KEY] = form.cleaned_data["email"]
     query = urlencode({"email": form.cleaned_data["email"], "next": next_url})
     return redirect(f"{reverse('accounts:verify-email-otp')}?{query}")
 
@@ -207,17 +213,33 @@ def email_otp_verify_view(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
+@rate_limit("email-otp-address", limit=30, window=3600)
 def resend_email_otp_view(request: HttpRequest) -> HttpResponse:
+    """
+    Send the code again, only to the address this browser already passed the check for.
+
+    Otherwise this would be a way to make the shop email anyone without the security check.
+    """
     email = request.POST.get("email", "").strip().lower()
     next_url = request.POST.get("next", "")
-    if not email:
-        return redirect("accounts:login-email-otp")
-    try:
-        request_email_otp(email=email, purpose=OTPPurpose.LOGIN)
-    except (OTPRateLimitError, ValidationError) as exc:
-        messages.error(request, str(exc))
+    wants_json = request.headers.get("Accept", "").startswith("application/json")
+    sent, message, status = False, "", 400
+    if not email or request.session.get(OTP_EMAIL_SESSION_KEY) != email:
+        message, status = "Please enter your email address and the security check again.", 403
     else:
-        messages.success(request, "A new verification code has been sent to your email.")
+        try:
+            request_email_otp(email=email, purpose=OTPPurpose.LOGIN)
+        except OTPRateLimitError as exc:
+            message, status = str(exc), 429
+        except ValidationError as exc:
+            message = " ".join(exc.messages)
+        else:
+            sent, message, status = True, "A new verification code has been sent to your email.", 200
+    if wants_json:
+        return JsonResponse({"success": sent, "message": message}, status=status)
+    (messages.success if sent else messages.error)(request, message)
+    if status == 403:
+        return redirect("accounts:login-email-otp")
     return redirect(f"{reverse('accounts:verify-email-otp')}?{urlencode({'email': email, 'next': next_url})}")
 
 
@@ -232,6 +254,7 @@ def _require_phone_otp() -> None:
 
 
 @require_POST
+@rate_limit("phone-otp-address", limit=30, window=3600)
 def otp_request_view(request: HttpRequest) -> HttpResponse:
     _require_phone_otp()
     form = OTPRequestForm(request.POST)
@@ -298,7 +321,8 @@ def session_revoke_view(request: HttpRequest) -> HttpResponse:
     session_id = request.POST.get("session_id")
     count = security.revoke_sessions(
         request.user,
-        session_id=int(session_id) if session_id and session_id.isdigit() else None,
+        # No id means "all other sessions"; an id that is not a number matches none.
+        session_id=to_int(session_id, -1) if session_id else None,
         keep_key=request.session.session_key,
     )
     messages.success(request, f"Signed out {count} other session(s).")

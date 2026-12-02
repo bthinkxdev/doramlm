@@ -12,9 +12,15 @@
           {% csrf_token %}
           <div class="row">
             {% for field in form %}
+            {% if field.name == 'legal_name' %}
+            <div class="col-12 mt-3 mb-2">
+              <h2 class="h5 border-bottom pb-2 fw-semibold text-dark">Business details and grievance officer</h2>
+              <p class="small text-secondary mb-0">Indian e-commerce and direct selling rules require these to be shown on the site. They appear on the Contact page once filled in.</p>
+            </div>
+            {% endif %}
             {% if field.name == 'meta_pixel_id' %}
             <div class="col-12 mt-3 mb-2">
-              <h5 class="border-bottom pb-2 fw-semibold text-dark">Meta Pixel (Facebook / Instagram tracking)</h5>
+              <h2 class="h5 border-bottom pb-2 fw-semibold text-dark">Meta Pixel (Facebook / Instagram tracking)</h2>
             </div>
             {% endif %}
             <div class="{% if field.field.widget.input_type == 'checkbox' %}col-12{% else %}col-md-6{% endif %} mb-3">

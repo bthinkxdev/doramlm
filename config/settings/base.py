@@ -6,11 +6,13 @@ import environ
 from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
+from config.env import load_env_file
+
 env = environ.Env()
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-environ.Env.read_env(BASE_DIR / ".env")
+load_env_file(BASE_DIR / ".env")
 
 DEV_SECRET_KEY = "django-insecure-dev-only-change-in-production"
 SECRET_KEY = env("SECRET_KEY", default=DEV_SECRET_KEY)
@@ -74,6 +76,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "core.middleware.RejectNullCharactersMiddleware",  # after CSRF, which reads form posts first
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
