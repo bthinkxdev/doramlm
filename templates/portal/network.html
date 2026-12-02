@@ -19,7 +19,7 @@
   </div>
   <form data-api="{% url 'api:add-member' %}" data-success="reload">
     <div class="mb-2">
-      <label class="form-label" for="am_sponsor">Referral (sponsor) code or ID</label>
+      <label class="form-label" for="am_sponsor">Referred by (member ID or referral code)</label>
       <input class="form-control text-uppercase" id="am_sponsor" name="sponsor_code" value="{{ own_code }}" maxlength="16" required>
       <div class="form-text">This is you. Change it only if someone else in your team referred this person.</div>
     </div>
@@ -45,11 +45,11 @@
     <button type="button" class="btn btn-primary" data-copy="{{ referral_link }}">Copy referral link</button>
     <button type="button" class="btn btn-outline-secondary" data-copy="{{ referral_link }}?join=1">Copy joining link</button>
   </div>
-  {% if sponsor %}<p class="muted mt-2 mb-0">Your sponsor: {{ sponsor.name }} ({{ sponsor.member_id }})</p>{% endif %}
+  {% if sponsor %}<p class="muted mt-2 mb-0">You were referred by {{ sponsor.name }} ({{ sponsor.member_id }})</p>{% endif %}
 </section>
 
 <section class="panel">
-  <div class="panel__head"><h2>Referral levels</h2></div>
+  <div class="panel__head"><h2>Referral levels</h2><a href="{% url 'portal:referrals' %}">See each level with earnings</a></div>
   {% if levels %}
   <table class="records">
     <thead><tr><th>Level</th><th class="num">Members</th><th class="num">Activated</th></tr></thead>
@@ -75,13 +75,13 @@
   </form>
   {% if team %}
   <table class="records">
-    <thead><tr><th>Member</th><th>Level</th><th>Sponsor</th><th>Activation</th><th>Status</th><th>Joined</th></tr></thead>
+    <thead><tr><th>Member</th><th>Level</th><th>Referred by</th><th>Activation</th><th>Status</th><th>Joined</th></tr></thead>
     <tbody>
       {% for m in team %}
       <tr>
         <td data-label="Member"><span class="person person--inline">{% avatar m.member "sm" %}<span>{{ m.name }} <span class="muted">({{ m.member_id }})</span></span></span></td>
         <td data-label="Level">{{ m.level }}</td>
-        <td data-label="Sponsor">{{ m.sponsor }}</td>
+        <td data-label="Referred by">{{ m.sponsor }}</td>
         <td data-label="Activation"><span class="pill {% if m.activated %}pill--ok{% else %}pill--wait{% endif %}">{% if m.activated %}Activated{% else %}Not yet{% endif %}</span></td>
         <td data-label="Status">{{ m.status }}</td>
         <td data-label="Joined">{{ m.registered|date:"d M Y" }}</td>

@@ -240,11 +240,11 @@ body.modal-open { overflow: hidden; }
 
 /* A person's picture, or initials on a colour. Sizes follow the place it appears. */
 .avatar { display: inline-grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: var(--color-primary-soft); color: var(--color-primary-strong); font-weight: 700; object-fit: cover; overflow: hidden; }
-.avatar--xs { width: 28px; height: 28px; font-size: 0.7rem; }
-.avatar--sm { width: 36px; height: 36px; font-size: 0.8rem; }
-.avatar--md { width: 48px; height: 48px; font-size: 0.95rem; }
-.avatar--lg { width: 64px; height: 64px; font-size: 1.2rem; }
-.avatar--xl { width: 96px; height: 96px; font-size: 1.7rem; }
+.avatar.avatar--xs { width: 28px; height: 28px; font-size: 0.7rem; }
+.avatar.avatar--sm { width: 36px; height: 36px; font-size: 0.8rem; }
+.avatar.avatar--md { width: 48px; height: 48px; font-size: 0.95rem; }
+.avatar.avatar--lg { width: 64px; height: 64px; font-size: 1.2rem; }
+.avatar.avatar--xl { width: 96px; height: 96px; font-size: 1.7rem; }
 .avatar--tone-0 { background: #e3efe9; color: #174c3c; }
 .avatar--tone-1 { background: #e6edfb; color: #1f4aa8; }
 .avatar--tone-2 { background: #fbece3; color: #9a4a17; }

@@ -256,7 +256,7 @@ def cancel_stale_pending_orders(*, older_than_hours: int = 24) -> int:
 
 @transaction.atomic
 def update_order_delivery_address(
-    *, order: Order, data: dict[str, str], actor: Optional[User] = None
+    *, order: Order, data: dict[str, str], actor: Optional[User] = None, reason: str = ""
 ) -> Order:
     """
     Update an order's frozen ``delivery_address_snapshot`` with admin-edited
@@ -275,7 +275,7 @@ def update_order_delivery_address(
     snapshot.update(data)
     order.delivery_address_snapshot = snapshot
     order.save(update_fields=["delivery_address_snapshot", "updated_at"])
-    audit.record(action="order.address_changed", actor=actor, entity=order, before=previous, after=data)
+    audit.record(action="order.address_changed", actor=actor, entity=order, before=previous, after=data, reason=reason)
     logger.info(
         "Delivery address updated for order %s by %s",
         order.order_number, actor if actor else "system",

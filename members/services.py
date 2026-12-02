@@ -298,6 +298,110 @@ def set_status(member: Member, status: str, *, reason: str, actor, request=None)
     return locked
 
 
+@transaction.atomic
+def update_profile(member: Member, *, full_name: str, email: str, mobile: str, username: str, reason: str, actor, request=None) -> Member:
+    """
+    An administrator corrects a member's name, contact details or sign-in name.
+
+    A reason is required and what changed is saved in the audit trail in the same transaction. The member
+    ID, referral code, sponsor, placement and every money record are untouched. A changed email or mobile
+    number is no longer verified, because the member proved the old one.
+    """
+    if not (reason or "").strip():
+        raise BusinessError("A reason is required.", code="reason_required")
+    locked = Member.objects.select_for_update().select_related("user").get(pk=member.pk)
+    user = locked.user
+    full_name = (full_name or "").strip()
+    email = (email or "").strip().lower()
+    username = (username or "").strip()
+    new_mobile = normalize_indian_mobile(mobile or "")
+    errors: dict[str, str] = {}
+    if len(full_name) < 2:
+        errors["full_name"] = "Enter the full name."
+    try:
+        validate_email(email)
+    except ValidationError:
+        errors["email"] = "Enter a valid email address."
+    if not new_mobile:
+        errors["mobile"] = MOBILE_ERROR
+    try:
+        UnicodeUsernameValidator()(username)
+    except ValidationError:
+        errors["username"] = "Use letters, numbers and @ . + - _ only."
+    if len(username) < 4:
+        errors["username"] = "A username needs at least 4 characters."
+    if "email" not in errors:
+        if Member.objects.filter(email__iexact=email).exclude(pk=locked.pk).exists():
+            errors["email"] = "Another member already has this email."
+        elif User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+            errors["email"] = "Another account already has this email."
+    if new_mobile and Member.objects.filter(mobile=new_mobile).exclude(pk=locked.pk).exists():
+        errors["mobile"] = "Another member already has this mobile number."
+    if "username" not in errors and User.objects.filter(username__iexact=username).exclude(pk=user.pk).exists():
+        errors["username"] = "That username is taken."
+    if errors:
+        raise RegistrationError(errors)
+
+    before = {"full_name": locked.full_name, "email": locked.email, "mobile": locked.mobile, "username": user.username}
+    after = {"full_name": full_name, "email": email, "mobile": new_mobile, "username": username}
+    changed = {key for key in after if after[key] != before[key]}
+    if not changed:
+        raise BusinessError("Nothing was changed.", code="no_change")
+
+    first, _, last = full_name.partition(" ")
+    locked.full_name, locked.email, locked.mobile = full_name, email, new_mobile
+    fields = ["full_name", "email", "mobile", "updated_at"]
+    if "email" in changed and locked.email_verified_at:
+        locked.email_verified_at = None
+        fields.append("email_verified_at")
+    if "mobile" in changed and locked.mobile_verified_at:
+        locked.mobile_verified_at = None
+        fields.append("mobile_verified_at")
+    try:
+        locked.save(update_fields=fields)
+        user.username, user.email, user.first_name, user.last_name = username, email, first[:150], last[:150]
+        user.save(update_fields=["username", "email", "first_name", "last_name"])
+    except IntegrityError as exc:
+        raise BusinessError("Those details were just taken by someone else.", code="duplicate_identity") from exc
+    audit.record(
+        action="member.profile_edited",
+        actor=actor,
+        entity=locked,
+        before={key: before[key] for key in changed},
+        after={**{key: after[key] for key in changed}, **({"email_verified": False} if "email" in changed else {}), **({"mobile_verified": False} if "mobile" in changed else {})},
+        reason=reason.strip(),
+        request=request,
+    )
+    return locked
+
+
+@transaction.atomic
+def change_photo(member: Member, upload, *, reason: str, actor, request=None) -> Member:
+    """An administrator replaces a member's picture (or, with ``upload=None``, removes it)."""
+    from members import photos
+
+    if not (reason or "").strip():
+        raise BusinessError("A reason is required.", code="reason_required")
+    locked = Member.objects.select_for_update().get(pk=member.pk)
+    had_photo = bool(locked.photo)
+    if upload is None:
+        if not had_photo:
+            raise BusinessError("This member has no photo.", code="no_change")
+        photos.remove_photo(locked)
+    else:
+        photos.set_photo(locked, upload)
+    audit.record(
+        action="member.photo_changed" if upload is not None else "member.photo_removed",
+        actor=actor,
+        entity=locked,
+        before={"has_photo": had_photo},
+        after={"has_photo": upload is not None},
+        reason=reason.strip(),
+        request=request,
+    )
+    return locked
+
+
 def email_verification_token(member: Member) -> str:
     return signing.dumps({"m": member.pk, "e": member.email}, salt=EMAIL_VERIFY_SALT)
 

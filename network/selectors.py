@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from django.conf import settings
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
 
 from members.photos import photo_url
 from network.models import BinaryPosition, SponsorNode
 
-MAX_TREE_DEPTH = 4  # at most 31 nodes per response
+MAX_TREE_DEPTH = 7  # at most 127 nodes per response
 SLOT_LIMIT = 20  # vacant-position results per search
 
 
@@ -84,7 +84,15 @@ def binary_tree(viewer_member, root_member, depth: int = 2) -> dict | None:
     nodes = {}
     for position in rows:
         node = public_node(position, full_name=viewer_member is None)
-        node.update(row=position.depth - root.depth, has_children=position.child_count > 0, left=None, right=None)
+        if viewer_member is None:
+            node["id"] = position.member_id  # administrators only: lets the page link to the member's record
+        node.update(
+            row=position.depth - root.depth,
+            has_children=position.child_count > 0,
+            open_positions=2 - position.child_count,
+            left=None,
+            right=None,
+        )
         nodes[position.path] = node
         if position.pk != root.pk:
             parent = nodes[position.path[:-1]]
@@ -95,7 +103,16 @@ def binary_tree(viewer_member, root_member, depth: int = 2) -> dict | None:
         {"member_id": item.member.member_id, "name": item.member.full_name if viewer_member is None else display_name(item.member.full_name)}
         for item in BinaryPosition.objects.select_related("member").filter(path__in=breadcrumb_paths).order_by("depth")
     ]
-    return {"root": nodes[root.path], "depth": depth, "breadcrumb": breadcrumb, "counts": team_counts(root_member)}
+    deepest = (
+        BinaryPosition.objects.filter(path__startswith=root.path).aggregate(deepest=Max("depth"))["deepest"] or root.depth
+    )
+    return {
+        "root": nodes[root.path],
+        "depth": depth,
+        "height": deepest - root.depth,  # how many levels the whole team below this member really has
+        "breadcrumb": breadcrumb,
+        "counts": team_counts(root_member),
+    }
 
 
 def placement_descendants(member, *, max_row: int | None = None, side: str = ""):
@@ -135,6 +152,12 @@ def sponsor_level_counts(member, levels: int = 10) -> list[dict]:
         .order_by("depth")
     )
     return [{"level": r["depth"] - node.depth, "total": r["total"], "activated": r["activated"]} for r in rows]
+
+
+def direct_referral_counts(member_ids) -> dict[int, int]:
+    """member id -> how many people that member has referred directly."""
+    rows = SponsorNode.objects.filter(sponsor_id__in=list(member_ids)).values("sponsor_id").annotate(total=Count("id"))
+    return {row["sponsor_id"]: row["total"] for row in rows}
 
 
 def open_slots(scope_member, *, query: str = "", full_name: bool = False, limit: int = SLOT_LIMIT) -> list[dict]:

@@ -1,8 +1,9 @@
 {% extends "dashboard/base.html" %}
-{% load money static %}
+{% load avatars money static %}
 
 {% block title %}{{ page_title }}{% endblock %}
 {% block page_title %}{{ page_title }}{% endblock %}
+{% block extra_css %}{% for block in blocks %}{% if block.type == "referral_head" %}<link href="{% static 'ui/css/portal.css' %}?v={{ asset_version }}" rel="stylesheet">{% endif %}{% endfor %}{% endblock %}
 {% block breadcrumbs %}{% if subtitle %}<p class="text-muted mb-0">{{ subtitle }}</p>{% endif %}{% endblock %}
 {% block page_actions %}
   <div class="d-flex flex-wrap gap-2">
@@ -71,10 +72,35 @@
         {% for action in block.forms %}{% include "dashboard/ops/action.html" %}{% endfor %}
       </div>
 
+    {% elif block.type == "referral_head" %}
+      <div class="rhead">
+        <div class="rhead__who">
+          {% avatar block.subject "md" %}
+          <div class="rhead__name">
+            <strong><a href="{{ block.record_url }}">{{ block.subject.full_name }}</a> <span class="muted">{{ block.subject.member_id }}</span></strong>
+            <span class="muted">{% if block.position_url %}<a href="{{ block.position_url }}">{{ block.position }}</a>{% else %}{{ block.position }}{% endif %}</span>
+          </div>
+          <span class="pill pill--{{ block.tone }}">{{ block.status }}</span>
+        </div>
+        <dl class="rhead__stats">
+          <div><dt>People below</dt><dd>{{ block.people }}</dd></div>
+          <div><dt>Earned</dt><dd>{{ block.earned }}</dd></div>
+          <div><dt>In holding</dt><dd>{{ block.held }}</dd></div>
+        </dl>
+        <form class="rhead__search" method="get" role="search">
+          <label class="visually-hidden" for="rhead-member">Member ID or referral code</label>
+          <input class="form-control" id="rhead-member" name="member" value="{{ block.subject.member_id }}" placeholder="Member ID or code" maxlength="16" autocomplete="off">
+          <button class="btn btn-primary" type="submit">Show</button>
+        </form>
+      </div>
+
+    {% elif block.type == "referrals" %}
+      {% include "portal/_referral_levels.html" with ref=block.ref own=False %}
+
     {% elif block.type == "tree" %}
-      <link href="{% static 'ui/css/portal.css' %}" rel="stylesheet">
-      {% include "portal/tree_widget.html" with tree_url=block.url tree_member=block.member %}
-      <script type="module" src="{% static 'ui/js/modules/binary-tree.js' %}"></script>
+      <link href="{% static 'ui/css/portal.css' %}?v={{ asset_version }}" rel="stylesheet">
+      {% include "portal/tree_widget.html" with tree_url=block.url tree_member=block.member detail_url=block.detail_url %}
+      <script type="module" src="{% static 'ui/js/modules/binary-tree.js' %}?v={{ asset_version }}"></script>
     {% endif %}
 
     {% if block.actions %}<div class="d-flex flex-wrap gap-2 mt-3">{% for action in block.actions %}{% include "dashboard/ops/action.html" %}{% endfor %}</div>{% endif %}

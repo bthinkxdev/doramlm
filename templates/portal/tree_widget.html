@@ -1,30 +1,44 @@
-<div data-tree data-url="{{ tree_url }}" data-member="{{ tree_member }}">
-  <div class="tree-toolbar">
+<div class="bt" data-tree data-url="{{ tree_url }}" data-member="{{ tree_member }}"{% if detail_url %} data-detail-url="{{ detail_url }}"{% endif %}>
+  <div class="bt-toolbar">
+    {% if heading %}<h1 class="bt-title">{{ heading }}</h1>{% endif %}
     <form data-tree-search role="search">
       <label class="visually-hidden" for="tree-search">Member ID</label>
-      <input class="form-control" id="tree-search" name="member" placeholder="Member ID, e.g. {{ site_settings.member_id_prefix }}0000012" autocomplete="off">
+      <input class="form-control" id="tree-search" name="member" placeholder="Member ID" autocomplete="off">
       <button class="btn btn-primary" type="submit">Find</button>
     </form>
-    <label class="visually-hidden" for="tree-depth">Rows shown</label>
+    <label class="visually-hidden" for="tree-depth">Levels shown</label>
     <select class="form-select w-auto" id="tree-depth" name="depth">
-      <option value="1">1 row</option><option value="2" selected>2 rows</option><option value="3">3 rows</option><option value="4">4 rows</option>
+      <option value="1">1 level</option><option value="2">2 levels</option><option value="3">3 levels</option><option value="4">4 levels</option><option value="5">5 levels</option><option value="6">6 levels</option><option value="7">7 levels</option>
     </select>
-    <div class="btn-group" role="group" aria-label="Zoom">
-      <button type="button" class="btn btn-outline-secondary" data-zoom="-1" aria-label="Zoom out">−</button>
-      <button type="button" class="btn btn-outline-secondary" data-zoom="0">100%</button>
-      <button type="button" class="btn btn-outline-secondary" data-zoom="1" aria-label="Zoom in">+</button>
+    {% if extra_url %}<a class="btn btn-outline-secondary bt-extra" href="{{ extra_url }}">{{ extra_label }}</a>{% endif %}
+  </div>
+  <ol class="crumbs" data-tree-crumbs aria-label="Position in your network" hidden></ol>
+  <div class="bt-stage" data-tree-viewport aria-label="Binary tree diagram">
+    <div class="bt-canvas" data-tree-canvas></div>
+  </div>
+  <div class="bt-foot muted" data-tree-foot>
+    <span data-tree-counts></span>
+    <span class="bt-legend">
+      <span><i class="bt-key bt-key--on"></i> Activated</span>
+      <span><i class="bt-key bt-key--off"></i> Not activated</span>
+      <span><i class="bt-key bt-key--bad"></i> Suspended</span>
+      <span><i class="bt-key bt-key--open"></i> Open</span>
+    </span>
+  </div>
+  <p class="tree-status muted" data-tree-status role="status" aria-live="polite"></p>
+
+  <dialog class="dialog" data-tree-dialog aria-label="Member details">
+    <div class="dialog__head">
+      <h2 class="h5 mb-0">Member details</h2>
+      <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
     </div>
-  </div>
-  <ol class="crumbs" data-tree-crumbs aria-label="Position in your network"></ol>
-  <p class="muted" data-tree-counts></p>
-  <div class="tree-viewport" data-tree-viewport tabindex="0" aria-label="Binary tree diagram">
-    <div class="tree-canvas" data-tree-canvas></div>
-  </div>
-  <p class="tree-status muted mt-2" data-tree-status role="status" aria-live="polite"></p>
+    <div data-tree-detail></div>
+  </dialog>
+
   <details class="panel">
     <summary class="fw-semibold">Show as a table</summary>
     <table class="records mt-3" data-tree-table>
-      <thead><tr><th>Row</th><th>Side</th><th>Member</th><th>Under</th><th>Status</th><th>Placed</th></tr></thead>
+      <thead><tr><th>Level</th><th>Side</th><th>Member</th><th>Under</th><th>Status</th><th>Placed</th></tr></thead>
       <tbody></tbody>
     </table>
   </details>

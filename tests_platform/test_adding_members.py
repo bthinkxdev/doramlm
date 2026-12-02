@@ -216,6 +216,11 @@ class AdministratorTests(Tree):
         self.assertIn("data-placer", html)
         self.assertIn(reverse("dashboard:member-slots"), html)
 
+    def test_the_pop_up_starts_with_a_sponsor_so_the_positions_load_at_once(self):
+        html = self.client.get(reverse("dashboard:member-list")).content.decode()
+        self.assertIn(f'value="{self.root.referral_code}"', html)
+        self.assertIn("actions.js?v=", html)  # a stale cached script cannot leave the button dead
+
 
 class PortalPageTests(Tree):
     def test_my_network_has_the_add_button_and_a_picker_pointing_at_my_list(self):

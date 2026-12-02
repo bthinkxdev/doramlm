@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import secrets
 
+from urllib.parse import urlencode
+
 from django import forms
+from django.contrib import messages
 from django.db.models import Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404
@@ -12,6 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from audit import services as audit
+from audit.models import AuditLog
 from compensation.models import RowProgress
 from compensation.selectors import commissions_for
 from compensation.services.rows import evaluate_member
@@ -28,6 +32,7 @@ from dashboard.ops import (
     details,
     forms_block,
     link,
+    member_cell,
     page,
     paginate,
     run,
@@ -42,6 +47,7 @@ from network import services as network
 from network.models import PlacementHistory
 from payouts import services as payouts
 from payouts.models import BankAccount
+from portal import referrals as referral_levels
 from tokens.selectors import summary as token_summary
 
 _TONE = {"active": "ok", "verified": "ok", "approved": "ok", "applied": "ok", "pending": "wait", "requested": "wait"}
@@ -60,7 +66,7 @@ class MemberFilter(ActionForm):
 
 
 class RegisterForm(ActionForm):
-    sponsor_code = forms.CharField(label="Referral (sponsor) code or member ID", max_length=16)
+    sponsor_code = forms.CharField(label="Referred by (member ID or referral code)", max_length=16)
     full_name = forms.CharField(max_length=150)
     email = forms.EmailField()
     mobile = forms.CharField(max_length=15)
@@ -73,6 +79,19 @@ class RegisterForm(ActionForm):
 
 
 class ReasonForm(ActionForm):
+    reason = forms.CharField(max_length=300)
+
+
+class ProfileForm(ActionForm):
+    full_name = forms.CharField(max_length=150)
+    email = forms.EmailField()
+    mobile = forms.CharField(max_length=15)
+    username = forms.CharField(max_length=150)
+    reason = forms.CharField(max_length=300, help_text="Required. Saved in the audit trail with what changed.")
+
+
+class PhotoForm(ActionForm):
+    photo = forms.FileField(widget=forms.ClearableFileInput(attrs={"accept": "image/*"}))
     reason = forms.CharField(max_length=300)
 
 
@@ -125,8 +144,8 @@ def member_list(request):
     rows = [
         [
             Cell(m.member_id, url=reverse("dashboard:member-detail", args=[m.pk])),
-            Cell(m.full_name, avatar=m),
-            m.sponsor_node.sponsor.member_id if m.sponsor_node.sponsor else "Root",
+            member_cell(m, show="name", avatar=True),
+            member_cell(m.sponsor_node.sponsor, show="both", avatar=True, size="xs", small=True) if m.sponsor_node.sponsor else "Root",
             status_cell(m.status, m.get_status_display()),
             Cell("Activated" if m.activated_at else "Not activated", tone="ok" if m.activated_at else "wait"),
             m.get_kyc_status_display(),
@@ -135,6 +154,9 @@ def member_list(request):
         for m in page_obj.object_list
     ]
     can_manage = has_admin_perm(request.user, "members_manage")
+    # Start from the signed-in person's own member record, else the root, so the position list loads at once.
+    start = Member.objects.filter(user=request.user).first() or Member.objects.filter(is_root=True).first()
+    register_form = RegisterForm(initial={"sponsor_code": start.referral_code if start else ""})
     return page(
         request,
         title="Members",
@@ -142,12 +164,12 @@ def member_list(request):
         filters=form,
         actions=[link("Export CSV", "dashboard:member-export", query=request.GET.urlencode()), link("Identity and bank checks", "dashboard:checks")],
         blocks=[
-            table("", ["Member ID", "Name", "Sponsor", "Status", "Activation", "Identity", "Joined"], rows,
+            table("", ["Member ID", "Name", "Referred by", "Status", "Activation", "Identity", "Joined"], rows,
                   page=page_obj, empty="No members match. Create the root member with the bootstrap_root_member command."),
         ],
         modal_actions=[
             Action(
-                "Register a member", reverse("dashboard:member-register"), "Register", RegisterForm(),
+                "Register a member", reverse("dashboard:member-register"), "Register", register_form,
                 include="portal/_placement_picker.html", slots_url=reverse("dashboard:member-slots"),
             )
         ] if can_manage else (),
@@ -164,7 +186,7 @@ def member_export(request):
          m.sponsor_node.sponsor.member_id if m.sponsor_node.sponsor else "", m.position.side, m.created_at.date().isoformat()]
         for m in queryset.iterator(chunk_size=500)
     )
-    header = ["Member ID", "Name", "Email", "Mobile", "Status", "Activated", "KYC", "Sponsor", "Side", "Joined"]
+    header = ["Member ID", "Name", "Email", "Mobile", "Status", "Activated", "KYC", "Referred by", "Side", "Joined"]
     return csv_response("members.csv", header, rows)
 
 
@@ -203,7 +225,7 @@ def member_register(request):
     )
 
 
-@require_admin("members_view")
+@require_admin("members_view", log_read="members.member")
 @require_GET
 def member_detail(request, pk: int):
     member = get_object_or_404(Member.objects.select_related("user", "sponsor_node__sponsor", "position__parent"), pk=pk)
@@ -222,7 +244,7 @@ def member_detail(request, pk: int):
             ("Agreement", member.agreement_version),
         ]),
         details("Network", [
-            ("Sponsor", Cell(sponsor.member_id, url=reverse("dashboard:member-detail", args=[sponsor.pk])) if sponsor else "Root"),
+            ("Referred by", Cell(sponsor.member_id, url=reverse("dashboard:member-detail", args=[sponsor.pk])) if sponsor else "Root"),
             ("Placed under", Cell(position.parent.member_id, url=reverse("dashboard:member-detail", args=[position.parent.pk])) if position.parent else "Root"),
             ("Side", position.get_side_display()), ("Depth", position.depth),
             ("Direct referrals", member.direct_sponsored.count()),
@@ -254,12 +276,30 @@ def member_detail(request, pk: int):
         for h in member.placement_history.select_related("new_parent", "changed_by")
     ]))
 
+    if perms("audit_view"):
+        trail = AuditLog.objects.filter(entity_type="members.member", entity_id=str(member.pk))[:40]
+        blocks.append(table("Change and access history", ["When", "Who", "What", "Before", "After", "Reason", "From"], [
+            [a.created_at, a.actor_label or "system", a.action, a.before, a.after, a.reason, a.ip_address] for a in trail
+        ], empty="Nothing has been changed or opened yet.",
+            note="Every edit and every time this record was opened, newest first. Entries cannot be changed or removed."))
+
     actions = []
     if perms("members_manage"):
         if not member.activated_at:
             actions.append(Action("Activate membership", url, "Activate", ReasonForm(), {"action": "activate"}))
         actions.append(Action("Change account status", url, "Change status", StatusForm(initial={"status": member.status}), {"action": "status"},
                               confirm="Change this member's account status?"))
+    if perms("members_edit"):
+        actions.append(Action(
+            "Edit profile", url, "Save changes",
+            ProfileForm(initial={"full_name": member.full_name, "email": member.email, "mobile": member.mobile, "username": member.user.username}),
+            {"action": "profile"}, confirm="Save these changes to the member's details?",
+            help="Name, contact details and sign-in name. The member ID, referral code, placement and money records cannot be changed here.",
+        ))
+        actions.append(Action("Change photo", url, "Upload photo", PhotoForm(), {"action": "photo"}))
+        if member.photo:
+            actions.append(Action("Remove photo", url, "Remove photo", ReasonForm(), {"action": "photo_remove"}, style="danger",
+                                  confirm="Remove this member's photo?"))
     if perms("wallets_adjust"):
         actions.append(Action("Adjust a wallet", url, "Request adjustment", AdjustForm(initial={"key": secrets.token_hex(16)}), {"action": "adjust"},
                               confirm="Post this wallet adjustment?", help="Adjustments are permanent ledger entries and are audited."))
@@ -272,8 +312,10 @@ def member_detail(request, pk: int):
                 actions=[link("All members", "dashboard:member-list"), link("Binary tree", "dashboard:network-tree", query=f"member={member.member_id}")])
 
 
-_ACTION_PERMISSION = {"activate": "members_manage", "status": "members_manage", "evaluate": "members_manage", "adjust": "wallets_adjust", "move": "network_manage"}
-_ACTION_FORM = {"activate": ReasonForm, "status": StatusForm, "adjust": AdjustForm, "move": MoveForm}
+_ACTION_PERMISSION = {"activate": "members_manage", "status": "members_manage", "evaluate": "members_manage", "adjust": "wallets_adjust", "move": "network_manage",
+                      "profile": "members_edit", "photo": "members_edit", "photo_remove": "members_edit"}
+_ACTION_FORM = {"activate": ReasonForm, "status": StatusForm, "adjust": AdjustForm, "move": MoveForm,
+                "profile": ProfileForm, "photo": PhotoForm, "photo_remove": ReasonForm}
 
 
 @require_admin("members_view")
@@ -295,6 +337,13 @@ def member_action(request, pk: int):
     data, failure = cleaned(request, _ACTION_FORM[action], back=back)
     if failure:
         return failure
+    if action == "profile":
+        return run(request, lambda: members.update_profile(member, full_name=data["full_name"], email=data["email"], mobile=data["mobile"], username=data["username"],
+                                                           reason=data["reason"], actor=request.user, request=request), "Profile updated.", back=back)
+    if action == "photo":
+        return run(request, lambda: members.change_photo(member, data["photo"], reason=data["reason"], actor=request.user, request=request), "Photo changed.", back=back)
+    if action == "photo_remove":
+        return run(request, lambda: members.change_photo(member, None, reason=data["reason"], actor=request.user, request=request), "Photo removed.", back=back)
     if action == "activate":
         return run(request, lambda: members.activate(member, reason=data["reason"], actor=request.user, request=request), "Member activated.", back=back)
     if action == "status":
@@ -324,7 +373,61 @@ def member_action(request, pk: int):
 def network_tree(request):
     return page(request, title="Binary network", section="network",
                 actions=[link("Placement history", "dashboard:placement-history")],
-                blocks=[{"type": "tree", "title": "", "url": reverse("api:admin-binary-tree"), "member": request.GET.get("member", "")[:16]}])
+                blocks=[{"type": "tree", "title": "", "url": reverse("api:admin-binary-tree"), "member": request.GET.get("member", "")[:16],
+                             "detail_url": reverse("dashboard:member-detail", args=[0])}])
+
+
+@require_admin("members_view")
+@require_GET
+def member_referrals(request):
+    """
+    Referral levels of any member, starting from the first member (the top of the network).
+
+    Names are shown in full and every person links to their own referrals, so an administrator can
+    walk down the whole network. Amounts are what each person has earned the member being viewed.
+    """
+    top = Member.objects.filter(is_root=True).first()
+    asked = request.GET.get("member", "").strip()
+    subject = members.find_by_code(asked) if asked else top
+    if asked and subject is None:
+        messages.error(request, "No member has that ID or code. Showing the first member instead.")
+        subject = top
+    if subject is None:
+        return page(request, title="Referrals", section="referrals",
+                    blocks=[table("", ["Member"], [], empty="No members yet. Create the root member with the bootstrap_root_member command.")])
+
+    def tab_url(key):
+        return "?" + urlencode({"member": subject.member_id, "level": key})
+
+    def person_url(person):
+        return "?" + urlencode({"member": person.member_id})
+
+    ref = referral_levels.build(
+        subject, referral_levels.parse_level(request.GET.get("level", "")), page_number=request.GET.get("page"),
+        page_size=25, full_names=True, url=tab_url, person_url=person_url,
+    )
+    sponsor = subject.sponsor_node.sponsor
+    head = {
+        "type": "referral_head",
+        "title": "",
+        "subject": subject,
+        "position": "First member, the top of the network" if subject.is_root else (
+            f"Referred by {sponsor.full_name} ({sponsor.member_id})" if sponsor else "Not referred by anyone"),
+        "position_url": "" if subject.is_root or not sponsor else person_url(sponsor),
+        "record_url": reverse("dashboard:member-detail", args=[subject.pk]),
+        "status": subject.get_status_display(),
+        "tone": "ok" if subject.status == "active" else "bad",
+        "people": ref["total_people"],
+        "earned": format_inr(ref["total_earned"]),
+        "held": format_inr(ref["total_held"]),
+    }
+    links = [link("Binary tree", "dashboard:network-tree", query=urlencode({"member": subject.member_id}))]
+    if not subject.is_root and top is not None:
+        links.insert(0, {"label": "Back to the first member", "url": reverse("dashboard:member-referrals")})
+    return page(
+        request, title="Referrals", section="referrals",
+        actions=links, blocks=[head, {"type": "referrals", "title": "", "ref": ref}],
+    )
 
 
 @require_admin("members_view")
@@ -333,9 +436,10 @@ def placement_history(request):
     page_obj = paginate(request, PlacementHistory.objects.select_related("member", "new_parent", "old_parent", "changed_by"))
     return page(request, title="Placement history", section="network", blocks=[
         table("", ["When", "Member", "From", "To", "Mode", "Reason", "By"], [
-            [h.created_at, h.member.member_id,
-             f"{h.old_parent.member_id} {h.old_side}" if h.old_parent else "—",
-             f"{h.new_parent.member_id} {h.new_side}" if h.new_parent else "Root", h.mode, h.reason, h.changed_by]
+            [h.created_at, member_cell(h.member),
+             Cell(f"{h.old_parent.member_id} {h.old_side}", url=reverse("dashboard:member-detail", args=[h.old_parent.pk])) if h.old_parent else "—",
+             Cell(f"{h.new_parent.member_id} {h.new_side}", url=reverse("dashboard:member-detail", args=[h.new_parent.pk])) if h.new_parent else "Root",
+             h.mode, h.reason, h.changed_by]
             for h in page_obj.object_list
         ], page=page_obj)
     ])

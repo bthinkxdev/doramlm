@@ -16,6 +16,18 @@ from dashboard.views.catalog import _style
 from payments.models import PaymentStatus, PaymentTransaction
 
 
+_CREDENTIAL_WORDS = ("token", "key", "secret", "password", "credential", "salt", "signature")
+
+
+def _logged_value(name: str, value):
+    """What the audit trail keeps of a setting: its value, unless it looks like a credential."""
+    if any(word in name.lower() for word in _CREDENTIAL_WORDS):
+        return "[set]" if value else "[empty]"
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
 @dashboard_required(permission="settings_manage")
 @require_http_methods(["GET", "POST"])
 def settings_view(request: HttpRequest) -> HttpResponse:
@@ -23,11 +35,19 @@ def settings_view(request: HttpRequest) -> HttpResponse:
     instance = SiteSettings.objects.first()
     if request.method == "POST":
         form = forms.SiteSettingsForm(request.POST, request.FILES, instance=instance)
-        if form.is_valid():
+        reason = request.POST.get("reason", "").strip()[:300]
+        if form.is_valid() and not reason:
+            messages.error(request, "Give a reason for the change. It is saved in the audit trail.")
+        elif form.is_valid():
+            changed = list(form.changed_data)
+            before = {name: _logged_value(name, form.initial.get(name)) for name in changed}
             form.save()
             audit.record(
                 action="settings.updated",
-                after={"changed_fields": form.changed_data},
+                entity=form.instance,
+                before=before,
+                after={name: _logged_value(name, form.cleaned_data.get(name)) for name in changed},
+                reason=reason,
                 request=request,
             )
             messages.success(request, "Settings saved.")

@@ -30,6 +30,7 @@ class Cell:
     numeric: bool = False
     avatar: object = None  # a member whose picture is shown before the text
     avatar_size: str = "sm"
+    small: bool = False  # secondary information: smaller picture, smaller muted text
 
     def __post_init__(self):
         self.text = display(self.text)
@@ -44,6 +45,16 @@ def display(value):
     if isinstance(value, bool):
         return "Yes" if value else "No"
     return value
+
+
+def member_cell(member, *, show: str = "id", avatar: bool = False, size: str = "sm", small: bool = False) -> Cell:
+    """
+    A member as a link to their record, so any table can lead to the person.
+
+    ``show`` is ``"id"``, ``"name"`` or ``"both"``; ``avatar`` adds the picture, which is part of the link.
+    """
+    text = {"id": member.member_id, "name": member.full_name}.get(show, f"{member.full_name} ({member.member_id})")
+    return Cell(text, url=reverse("dashboard:member-detail", args=[member.pk]), avatar=member if avatar else None, avatar_size=size, small=small)
 
 
 def cell(value) -> Cell:

@@ -28,6 +28,7 @@ from notifications.models import Notification
 from orders.models import Order
 from payouts import services as payouts
 from payouts.models import PayoutRequest
+from portal import referrals as referral_levels
 from support.models import SupportTicket, TicketCategory
 from tokens import selectors as token_selectors
 
@@ -168,6 +169,16 @@ def network_view(request, member):
             "filters": {"level": level, "activated": activated, "q": search},
         },
     )
+
+
+@member_page
+@require_GET
+def referrals(request, member):
+    """The member's referrals, one tab per level plus all of them, with what each person has earned the member."""
+    data = referral_levels.build(
+        member, referral_levels.parse_level(request.GET.get("level", "")), page_number=request.GET.get("page")
+    )
+    return _render(request, "referrals", "referrals", {"ref": data})
 
 
 @member_page

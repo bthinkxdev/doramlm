@@ -165,3 +165,10 @@ server. After that, returning loses the new orders and payments, so fix forward 
 **Rollback:** restore the previous code folder and restart. If the release's migrations are not
 compatible with the older code, restore the pre-release backup into a new database and switch to
 it, accepting that later transactions are lost. Never reverse financial migrations on live data.
+
+## Audit trail tamper check
+
+Release with the audit hash chain: `migrate` adds two columns to `audit_auditlog` and one permission list change
+(no data is rewritten and the append-only trigger is untouched). Afterwards run
+`manage verify_audit_chain`; it should end with "The audit trail verifies." Run it again after every restore
+from backup and monthly. Entries written before the release have no fingerprint and are not covered.

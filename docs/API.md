@@ -51,7 +51,7 @@ are rupee strings. Amounts you send are rupees with at most two decimals.
 | `POST members/me/verify-email/` † | Sends the verification link |
 | `GET referrals/` | Direct referrals |
 | `GET genealogy/sponsor/` | Sponsor team. Filters `level`, `activated=yes|no`, `member_id` |
-| `GET binary/tree/` | `member` (yourself or someone below you), `depth` 1 to 4 |
+| `GET binary/tree/` | `member` (yourself or someone below you), `depth` 1 to 7 (at most 127 members); the reply also gives `height`, the real number of levels below that member |
 | `GET binary/descendants/` | Paged placement team. Filters `row`, `side=L|R` |
 | `GET qualifications/rows/` | Progress and rewards under the active plan |
 | `GET compensation/commissions/` | Filter `kind=referral|binary|row` |

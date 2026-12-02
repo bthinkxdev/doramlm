@@ -105,6 +105,7 @@ class ProjectNameTests(TestCase):
             "site_name": site.site_name, "primary_color": site.primary_color,
             "secondary_color": site.secondary_color, "font_family": site.font_family,
             "tax_rate_percent": site.tax_rate_percent, "cod_delivery_charge": site.cod_delivery_charge,
+            "reason": "Test change",
             **changes,
         }
         return self.client.post(reverse("dashboard:settings"), data)

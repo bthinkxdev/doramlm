@@ -898,3 +898,12 @@ a {
   .ops-details { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .ops-details dd { margin-bottom: 10px; }
 }
+
+/* IDs never break across lines; a member link keeps its picture and name together */
+.ops-table td[data-label="Member ID"] { white-space: nowrap; }
+.ops-table td a.person { text-decoration: none; }
+.ops-table td a.person:hover span { text-decoration: underline; }
+/* secondary member (for example "Referred by"): a small picture and small muted text, clearly below the main name */
+.ops-table .person--small { gap: 6px; font-size: 0.8125rem; color: var(--color-muted); }
+.ops-table .person--small .avatar { width: 22px; height: 22px; font-size: 0.55rem; }
+

@@ -332,11 +332,12 @@ class SafetyTests(TestCase):
         category = Category.objects.get(slug="audited")
         entry = AuditLog.objects.get(action="store.category_created")
         self.assertEqual((created.status_code, entry.entity_id, entry.after["name"]), (302, str(category.pk), "Audited"))
-        self.client.post(reverse("dashboard:category-update", args=[category.pk]), {"name": "Renamed", "slug": "audited", "display_order": "0", "is_active": "on"})
+        self.client.post(reverse("dashboard:category-update", args=[category.pk]), {"name": "Renamed", "slug": "audited", "display_order": "0", "is_active": "on", "reason": "Fix the spelling"})
         changed = AuditLog.objects.get(action="store.category_updated")
-        self.assertEqual((changed.before["name"], changed.after["name"]), ("Audited", "Renamed"))
-        self.client.post(reverse("dashboard:category-delete", args=[category.pk]))
-        self.assertEqual(AuditLog.objects.get(action="store.category_deleted").before["name"], "Renamed")
+        self.assertEqual((changed.before["name"], changed.after["name"], changed.reason), ("Audited", "Renamed", "Fix the spelling"))
+        self.client.post(reverse("dashboard:category-delete", args=[category.pk]), {"reason": "No longer sold"})
+        deleted = AuditLog.objects.get(action="store.category_deleted")
+        self.assertEqual((deleted.before["name"], deleted.reason), ("Renamed", "No longer sold"))
 
     def test_every_scheduled_task_exists(self):
         from config.celery import app

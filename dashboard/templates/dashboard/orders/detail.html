@@ -248,6 +248,10 @@
             <label class="form-label">Pincode</label>
             {{ address_form.pincode }}
           </div>
+          <div class="mb-3">
+            <label class="form-label" for="address-reason">Reason for the change <span class="text-danger">*</span></label>
+            <textarea class="form-control" id="address-reason" name="reason" rows="2" maxlength="300" required></textarea>
+          </div>
           <button type="submit" class="btn btn-primary w-100">Save Address</button>
         </form>
         {% else %}

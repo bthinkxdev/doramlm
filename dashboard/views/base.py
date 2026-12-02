@@ -8,6 +8,7 @@ screen overrides ``form_valid``).
 
 from __future__ import annotations
 
+from django import forms
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q
@@ -127,13 +128,26 @@ class _FormStyleMixin:
         return form
 
 
+REASON_FIELD = "reason"
+
+
+def reason_field() -> forms.CharField:
+    return forms.CharField(
+        label="Reason for this change",
+        max_length=300,
+        widget=forms.Textarea(attrs={"rows": 2, "class": "form-control"}),
+        help_text="Required. It is saved with what changed, who changed it and when, and cannot be edited later.",
+    )
+
+
 class _AuditedSaveMixin:
     """Record what a create or edit screen changed, in the same transaction as the change."""
 
     @transaction.atomic
     def form_valid(self, form):
         created = form.instance.pk is None
-        changed = list(form.fields) if created else list(form.changed_data)
+        fields = [name for name in form.fields if name != REASON_FIELD]
+        changed = fields if created else [name for name in form.changed_data if name != REASON_FIELD]
         before = None if created else {name: form.initial.get(name) for name in changed}
         response = super().form_valid(form)
         audit.record(
@@ -141,6 +155,7 @@ class _AuditedSaveMixin:
             entity=self.object,
             before=before,
             after={name: form.cleaned_data.get(name) for name in changed},
+            reason=form.cleaned_data.get(REASON_FIELD, ""),
             request=self.request,
         )
         return response
@@ -149,10 +164,17 @@ class _AuditedSaveMixin:
 class _AuditedDeleteMixin:
     @transaction.atomic
     def form_valid(self, form):
+        reason = self.request.POST.get(REASON_FIELD, "").strip()  # DashboardDeleteView.post has already insisted on one
         name, identifier = str(self.object), self.object.pk
         model = self.object._meta.model_name
         response = super().form_valid(form)
-        audit.record(action=f"store.{model}_deleted", before={"id": identifier, "name": name}, request=self.request)
+        audit.record(
+            action=f"store.{model}_deleted",
+            entity_ref=(self.object._meta.label_lower, identifier),
+            before={"id": identifier, "name": name},
+            reason=reason[:300],
+            request=self.request,
+        )
         return response
 
 
@@ -184,6 +206,11 @@ class DashboardUpdateView(_AuditedSaveMixin, _FormStyleMixin, DashboardContextMi
     url_basename = ""
     singular_name = ""
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields[REASON_FIELD] = reason_field()  # every edit says why
+        return form
+
     def get_success_url(self):
         return reverse(f"dashboard:{self.url_basename}-list")
 
@@ -207,6 +234,13 @@ class DashboardDeleteView(_AuditedDeleteMixin, DashboardContextMixin, DeleteView
 
     def get_success_url(self):
         return reverse(f"dashboard:{self.url_basename}-list")
+
+    def post(self, request, *args, **kwargs):
+        # Before anything else runs, including what a subclass does ahead of the delete.
+        if not request.POST.get(REASON_FIELD, "").strip():
+            messages.error(request, "Give a reason before deleting. It is saved in the audit trail.")
+            return redirect(request.path)
+        return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
         from django.db.models import ProtectedError

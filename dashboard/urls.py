@@ -169,6 +169,7 @@ urlpatterns += [
     path("members/<int:pk>/", network.member_detail, name="member-detail"),
     path("members/<int:pk>/action/", network.member_action, name="member-action"),
     path("network/tree/", network.network_tree, name="network-tree"),
+    path("network/referrals/", network.member_referrals, name="member-referrals"),
     path("network/history/", network.placement_history, name="placement-history"),
     path("checks/", network.checks, name="checks"),
     path("checks/identity/<int:pk>/", network.kyc_review, name="kyc-review"),

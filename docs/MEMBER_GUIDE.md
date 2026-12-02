@@ -17,8 +17,18 @@ withdrawals, orders and alerts.
 
 * **Network:** people you referred, and those they referred, with the date and whether they are
   activated. Only a short name is shown; contact details stay private.
-* **Tree:** your left and right team. Select someone to look below them, use the trail at the top
-  to go back, or search by member ID within your own team.
+* **My referrals:** an **All** tab (everyone below you, with their level) and one tab per level, 1 to 5. Level 1 is the people you referred directly; level 2 is
+  the people they referred, and so on. Each person shows their photo, short name, member ID, who referred
+  them, whether they are activated, and **what they have earned you** (net of any refunds, with the part
+  still in the holding period shown separately). Each tab also shows what the current plan pays at that
+  level. Sales to retail customers who used your link are not part of a level and are not counted there.
+* **Tree:** your left and right team as round photos, up to **7 levels at once with no scrolling or
+  zooming**; the drawing fits the width of your screen (a phone starts at 5 levels, and you can choose 6 or
+  7). Green rings are activated members, amber not yet activated, red suspended or closed, and dashed
+  circles are open positions. The tree fills the screen under a one-line toolbar, and each person shows
+  their photo and name (on very small levels the name is shortened or left out). Tap someone to open a
+  pop-up with their basic details; choose **Open this team** there to make them the top, use the trail to
+  go back, or search by member ID within your own team. **Show as a table** lists the same people as text.
 * **Rows:** row 1 is the 2 places directly below you, row 2 the 4 places below those, and so on.
   A row is complete only when every place in it is filled by someone who meets the condition.
 

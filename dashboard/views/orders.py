@@ -129,7 +129,7 @@ def order_list(request: HttpRequest) -> HttpResponse:
     return render(request, "dashboard/orders/list.html", context)
 
 
-@dashboard_required
+@dashboard_required(log_read="orders.order")
 @require_http_methods(["GET"])
 def order_detail(request: HttpRequest, pk: int) -> HttpResponse:
     """Order detail with line items, status history, POD and payments."""
@@ -234,13 +234,17 @@ def order_bulk_invoice_detail(request: HttpRequest) -> HttpResponse:
 def order_address_update(request: HttpRequest, pk: int) -> HttpResponse:
     """Manually update an order's frozen delivery address snapshot."""
     order = get_object_or_404(Order, pk=pk)
+    reason = request.POST.get("reason", "").strip()[:300]
+    if not reason:
+        messages.error(request, "Give a reason for changing the address. It is saved in the audit trail.")
+        return redirect("dashboard:order-detail", pk=pk)
     form = OrderAddressForm(request.POST)
     if not form.is_valid():
         messages.error(request, "Could not update address: please check the fields and try again.")
         return redirect("dashboard:order-detail", pk=pk)
 
     try:
-        update_order_delivery_address(order=order, data=form.cleaned_data, actor=request.user)
+        update_order_delivery_address(order=order, data=form.cleaned_data, actor=request.user, reason=reason)
         messages.success(request, "Delivery address updated.")
     except OrderNotEditableError as exc:
         messages.error(request, str(exc))

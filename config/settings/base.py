@@ -79,6 +79,7 @@ MIDDLEWARE = [
     "core.middleware.RejectNullCharactersMiddleware",  # after CSRF, which reads form posts first
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "dashboard.middleware.AdminWriteAuditMiddleware",  # after authentication: it needs to know who wrote
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 

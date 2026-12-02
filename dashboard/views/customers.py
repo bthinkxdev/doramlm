@@ -39,7 +39,7 @@ class CustomerUpdateView(DashboardUpdateView):
     singular_name = "Customer"
 
 
-@dashboard_required
+@dashboard_required(log_read="accounts.customerprofile")
 def customer_detail(request: HttpRequest, pk: int) -> HttpResponse:
     """Customer profile with addresses and recent orders."""
     profile = get_object_or_404(CustomerProfile.objects.select_related("user"), pk=pk)

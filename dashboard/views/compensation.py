@@ -40,6 +40,7 @@ from dashboard.ops import (
     details,
     forms_block,
     link,
+    member_cell,
     page,
     paginate,
     run,
@@ -397,7 +398,7 @@ def commissions(request):
                 actions=[link("Export CSV", "dashboard:commission-export", query=request.GET.urlencode()), link("Plans", "dashboard:plan-list")],
                 blocks=[
                     table("", ["Date", "Member", "Type", "Order", "Base", "Rate", "Amount", "Reversed", "Status", "Version"], [
-                        [c.created_at, Cell(c.beneficiary.member_id, url=reverse("dashboard:member-detail", args=[c.beneficiary_id])),
+                        [c.created_at, member_cell(c.beneficiary),
                          c.get_kind_display() + (f" L{c.level}" if c.level else ""), c.order.order_number if c.order else None,
                          format_inr(c.base_paise), f"{c.rate_bps / 100:g}%", format_inr(c.amount_paise), format_inr(c.reversed_paise),
                          _pill(c.status, c.get_status_display()), str(c.version)] for c in page_obj.object_list
@@ -407,11 +408,11 @@ def commissions(request):
                          "\n".join(f"L{s.get('level')}: {s.get('member') or '—'}, {s.get('reason')}" for s in r.skipped)] for r in runs
                     ]),
                     table("Recent binary matches", ["Cycle", "Member", "Left", "Right", "Commission", "Capped"], [
-                        [m.cycle_key, m.member.member_id, format_inr(m.left_paise), format_inr(m.right_paise), format_inr(m.commission_paise), "Yes" if m.capped else "No"]
+                        [m.cycle_key, member_cell(m.member), format_inr(m.left_paise), format_inr(m.right_paise), format_inr(m.commission_paise), "Yes" if m.capped else "No"]
                         for m in BinaryMatch.objects.select_related("member")[:15]
                     ]),
                     table("Recent row rewards", ["Date", "Member", "Row", "Reward", "State"], [
-                        [e.created_at, e.member.member_id, e.row_number,
+                        [e.created_at, member_cell(e.member), e.row_number,
                          format_inr(e.reward_amount) if e.reward_type == "cash" else f"{e.reward_amount} tokens", e.get_status_display()]
                         for e in RowEntitlement.objects.select_related("member").order_by("-id")[:15]
                     ]),

@@ -21,6 +21,7 @@
     {% if "members_view" in admin_perms %}
     <li><a class="nav-link {% if nav_section == 'members' %}active{% endif %}" href="{% url 'dashboard:member-list' %}"><i class="ti ti-users"></i><span class="nav-text">Members</span></a></li>
     <li><a class="nav-link {% if nav_section == 'network' %}active{% endif %}" href="{% url 'dashboard:network-tree' %}"><i class="ti ti-binary-tree"></i><span class="nav-text">Binary tree</span></a></li>
+    <li><a class="nav-link {% if nav_section == 'referrals' %}active{% endif %}" href="{% url 'dashboard:member-referrals' %}"><i class="ti ti-sitemap"></i><span class="nav-text">Referrals</span></a></li>
     {% endif %}
     {% if "kyc_review" in admin_perms %}
     <li><a class="nav-link {% if nav_section == 'checks' %}active{% endif %}" href="{% url 'dashboard:checks' %}"><i class="ti ti-id"></i><span class="nav-text">Identity checks</span></a></li>

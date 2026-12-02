@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class AuditLog(models.Model):
@@ -23,7 +24,13 @@ class AuditLog(models.Model):
     reason = models.TextField(blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     request_id = models.CharField(max_length=64, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    # Set by the code that writes the entry, because the hash below covers it.
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    # Tamper evidence: each entry holds the hash of the one before it and a hash of its own content, so an
+    # entry that is changed, removed or slipped in breaks the chain (see audit.services.verify_chain).
+    # Entries written before this was added have both empty.
+    prev_hash = models.CharField(max_length=64, blank=True, default="")
+    entry_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         ordering = ["-id"]

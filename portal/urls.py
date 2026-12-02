@@ -9,6 +9,7 @@ urlpatterns = [
     path("join/", v.join, name="join"),
     path("network/", v.network_view, name="network"),
     path("network/export/", v.network_export, name="network-export"),
+    path("referrals/", v.referrals, name="referrals"),
     path("tree/", v.tree, name="tree"),
     path("rows/", v.rows_view, name="rows"),
     path("earnings/", v.earnings, name="earnings"),

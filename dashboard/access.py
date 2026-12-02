@@ -74,8 +74,14 @@ class DashboardAccessMixin(AccessMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
-def dashboard_required(view_func=None, *, permission: str | None = None):
-    """Decorator for function views: ``@dashboard_required`` or ``@dashboard_required(permission=...)``."""
+def dashboard_required(view_func=None, *, permission: str | None = None, log_read: str = ""):
+    """
+    Decorator for function views: ``@dashboard_required`` or ``@dashboard_required(permission=...)``.
+
+    ``log_read`` names the kind of record a page shows (for example ``"members.member"``). Opening it is then
+    written to the audit trail with who, when and from where, because looking at personal or financial data
+    is an access worth being able to answer for.
+    """
 
     def decorate(func):
         required = permission or _MODULE_PERMISSION.get(func.__module__)
@@ -85,6 +91,15 @@ def dashboard_required(view_func=None, *, permission: str | None = None):
             if not request.user.is_authenticated:
                 return redirect_to_login(request.get_full_path(), login_url=str(reverse_lazy("dashboard:login")))
             _check(request, required)
+            if log_read and request.method in ("GET", "HEAD"):
+                from audit import services as audit
+
+                audit.record(
+                    action="data.viewed",
+                    entity_ref=(log_read, kwargs.get("pk", "")),
+                    reason=request.get_full_path()[:200],
+                    request=request,
+                )
             return func(request, *args, **kwargs)
 
         return wrapper
@@ -92,5 +107,5 @@ def dashboard_required(view_func=None, *, permission: str | None = None):
     return decorate(view_func) if view_func else decorate
 
 
-def require_admin(permission: str):
-    return dashboard_required(permission=permission)
+def require_admin(permission: str, *, log_read: str = ""):
+    return dashboard_required(permission=permission, log_read=log_read)

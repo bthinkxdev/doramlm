@@ -114,6 +114,8 @@ def business_overview(request):
 class AuditFilter(ActionForm):
     action = forms.CharField(required=False, label="Action starts with")
     actor = forms.CharField(required=False, label="Username")
+    record_type = forms.CharField(required=False, label="Record type, e.g. members.member")
+    record_id = forms.CharField(required=False, label="Record ID")
     start = forms.DateField(required=False, label="From", widget=forms.DateInput(attrs={"type": "date"}))
     end = forms.DateField(required=False, label="To", widget=forms.DateInput(attrs={"type": "date"}))
 
@@ -127,6 +129,10 @@ def _audit_queryset(request):
             queryset = queryset.filter(action__startswith=data["action"])
         if data["actor"]:
             queryset = queryset.filter(actor_label__iexact=data["actor"])
+        if data["record_type"]:
+            queryset = queryset.filter(entity_type__iexact=data["record_type"].strip())
+        if data["record_id"]:
+            queryset = queryset.filter(entity_id=data["record_id"].strip())
         if data["start"]:
             queryset = queryset.filter(created_at__date__gte=data["start"])
         if data["end"]:
@@ -138,15 +144,22 @@ def _audit_queryset(request):
 @require_GET
 def audit_log(request):
     form, queryset = _audit_queryset(request)
+    can_export = has_admin_perm(request.user, "audit_export")
     if request.GET.get("export") == "csv":
-        audit.record(action="report.audit_exported", request=request)
+        if not can_export:
+            audit.record(action="security.permission_denied", request=request, reason="audit_export: audit trail export")
+            raise PermissionDenied("You do not have permission to export the audit trail.")
+        audit.record(action="report.audit_exported", request=request, reason=request.GET.urlencode()[:200])
         rows = ([a.created_at.isoformat(), a.actor_label, a.action, a.entity_type, a.entity_id, a.before, a.after, a.reason, a.ip_address, a.request_id]
                 for a in queryset.iterator(chunk_size=500))
         return csv_response("audit.csv", ["When", "Actor", "Action", "Entity", "ID", "Before", "After", "Reason", "IP", "Request"], rows)
     page_obj = paginate(request, queryset, 50)
     query = request.GET.urlencode()
+    chain = audit.verify_chain(last=2000)
     return page(request, title="Audit trail", section="audit", filters=form,
-                actions=[link("Export CSV", "dashboard:audit-log", query=f"{query}&export=csv" if query else "export=csv")],
+                stats=[("Tamper check", f"Intact ({chain['checked']} latest entries verified)" if not chain["problems"]
+                        else f"{len(chain['problems'])} PROBLEM(S): {chain['problems'][0]}")],
+                actions=[link("Export CSV", "dashboard:audit-log", query=f"{query}&export=csv" if query else "export=csv")] if can_export else [],
                 blocks=[table("", ["When", "Who", "Action", "Record", "Before", "After", "Reason", "IP"], [
                     [a.created_at, a.actor_label or "system", a.action, f"{a.entity_type} {a.entity_id}".strip(),
                      a.before, a.after, a.reason, a.ip_address] for a in page_obj.object_list

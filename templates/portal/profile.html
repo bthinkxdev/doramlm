@@ -30,7 +30,7 @@
       <dt>Username</dt><dd>{{ request.user.username }}</dd>
       <dt>Email</dt><dd>{{ member_record.email }} {% if member_record.email_verified_at %}<span class="pill pill--ok">Verified</span>{% else %}<span class="pill pill--wait">Not verified</span>{% endif %}</dd>
       <dt>Mobile</dt><dd>{{ member_record.mobile }}</dd>
-      <dt>Sponsor</dt><dd>{{ sponsor.member_id|default:"—" }}</dd>
+      <dt>Referred by</dt><dd>{{ sponsor.member_id|default:"—" }}</dd>
       <dt>Joined</dt><dd>{{ member_record.created_at|date:"d M Y" }}</dd>
       <dt>Agreement</dt><dd>{{ member_record.agreement_version }}</dd>
     </dl>

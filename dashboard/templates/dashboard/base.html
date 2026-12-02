@@ -7,11 +7,11 @@
   <title>{% block title %}Dashboard{% endblock %} · {{ brand_name }} Admin</title>
   <link rel="icon" href="{{ brand_logo }}" />
 
-  <link href="{% static 'ui/css/tokens.css' %}" rel="stylesheet">
-  <link href="{% static 'ui/css/components.css' %}" rel="stylesheet">
-  <link href="{% static 'ui/css/utilities.css' %}" rel="stylesheet">
+  <link href="{% static 'ui/css/tokens.css' %}?v={{ asset_version }}" rel="stylesheet">
+  <link href="{% static 'ui/css/components.css' %}?v={{ asset_version }}" rel="stylesheet">
+  <link href="{% static 'ui/css/utilities.css' %}?v={{ asset_version }}" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css" rel="stylesheet" integrity="sha384-XAeMOW3g/ahgKWjRcH7Xp+LVEQ/hkKrV0zkAUTnFwlaWK1aXfd9vVufdwqr/836i" crossorigin="anonymous" />
-  <link href="{% static 'dashboard/css/dashboard.css' %}" rel="stylesheet" />
+  <link href="{% static 'dashboard/css/dashboard.css' %}?v={{ asset_version }}" rel="stylesheet" />
   {% block extra_css %}{% endblock %}
 </head>
 <body>
@@ -46,10 +46,10 @@
     </div>
   </main>
 
-  <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/widgets.js' %}"></script>
-<script nonce="{{ csp_nonce }}" src="{% static 'ui/js/actions.js' %}"></script>
+  <script nonce="{{ csp_nonce }}" src="{% static 'ui/js/widgets.js' %}?v={{ asset_version }}"></script>
+<script nonce="{{ csp_nonce }}" src="{% static 'ui/js/actions.js' %}?v={{ asset_version }}"></script>
   <script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js" integrity="sha384-KNaFJ+EK516RuHsoycvreec5pD7BkTKJEkjMrVSQWu9KGTl7En4dhIDv7t1DFJ+g" crossorigin="anonymous"></script>
-  <script nonce="{{ csp_nonce }}" src="{% static 'dashboard/js/dashboard.js' %}"></script>
+  <script nonce="{{ csp_nonce }}" src="{% static 'dashboard/js/dashboard.js' %}?v={{ asset_version }}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

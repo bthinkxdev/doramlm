@@ -179,6 +179,11 @@ def _render_product_form(request, product, mode):
                     form.add_error(field, f"{label} is required when the product has no variants.")
                     form_valid = False
 
+        reason = request.POST.get("reason", "").strip()[:300]
+        if mode != "create" and not reason:
+            messages.error(request, "Give a reason for this change. It is saved in the audit trail.")
+            form_valid = False
+
         if form_valid and variants_valid and images_valid and specifications_valid:
             before, after = _changes(mode, form, variants)
             try:
@@ -211,6 +216,7 @@ def _render_product_form(request, product, mode):
                         entity=product,
                         before=before,
                         after=after,
+                        reason=reason,
                         request=request,
                     )
             except ProtectedError:
@@ -253,6 +259,7 @@ def _render_product_form(request, product, mode):
         "form_mode": mode,
         "product": product,
         "cancel_url": reverse("dashboard:product-list"),
+        "reason": request.POST.get("reason", "") if request.method == "POST" else "",
     }
     
     from catalog.models import ProductVariant

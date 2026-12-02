@@ -148,3 +148,62 @@ class CorrectionAndVisibilityTests(TestCase):
         levels = selectors.sponsor_level_counts(self.members[0])
         self.assertEqual([row["total"] for row in levels], [1, 1, 1])
         self.assertEqual(chain[-1].sponsor_node.ancestor_ids()[0], chain[-2].pk)
+
+
+class TreeViewTests(TestCase):
+    """The tree reads and pages that draw it: up to seven levels in one bounded response."""
+
+    def setUp(self):
+        self.root = f.root_member()
+        self.members = [f.register(self.root) for _ in range(6)]  # L R LL LR RL RR
+
+    def test_seven_levels_are_allowed_and_report_the_real_height(self):
+        tree = selectors.binary_tree(None, self.root, 7)
+        self.assertEqual((tree["depth"], tree["height"]), (7, 2))
+        self.assertEqual(selectors.binary_tree(None, self.members[0], 7)["height"], 1)
+        self.assertEqual(selectors.binary_tree(None, self.members[5], 7)["height"], 0)
+
+    def test_every_node_says_how_many_positions_below_it_are_open(self):
+        tree = selectors.binary_tree(None, self.root, 3)
+        self.assertEqual(tree["root"]["open_positions"], 0)
+        self.assertEqual(tree["root"]["left"]["left"]["open_positions"], 2)
+        self.assertEqual(selectors.binary_tree(None, self.members[5], 3)["root"]["open_positions"], 2)
+
+    def test_a_deep_tree_stays_inside_one_bounded_read(self):
+        f.chain(self.members[5], 8)
+        with self.assertNumQueries(6):  # fixed, whatever the size of the team
+            tree = selectors.binary_tree(None, self.root, 7)
+        self.assertEqual(tree["height"], 10)
+
+        def count(node):
+            return 1 + sum(count(node[key]) for key in ("left", "right") if node[key])
+
+        self.assertLessEqual(count(tree["root"]), 127)
+
+    def test_the_member_page_loads_the_drawing_code_and_stamps_it_with_a_version(self):
+        self.client.force_login(self.root.user)
+        html = self.client.get(reverse("portal:tree")).content.decode()
+        self.assertIn("data-tree-dialog", html)  # tapping a member opens a details pop-up
+        self.assertNotIn("data-tree-focus", html)
+        self.assertIn("binary-tree.js?v=", html)
+        self.assertIn("7 levels", html)
+        self.assertNotIn("data-zoom", html)  # nothing to zoom or scroll any more
+
+    def test_the_admin_page_shares_the_same_drawing(self):
+        self.client.force_login(self.root.user)
+        html = self.client.get(reverse("dashboard:network-tree")).content.decode()
+        self.assertIn("data-tree-canvas", html)
+        self.assertIn(reverse("api:admin-binary-tree"), html)
+
+    def test_only_administrators_get_the_internal_id_used_for_the_view_details_link(self):
+        self.assertEqual(selectors.binary_tree(None, self.root, 2)["root"]["id"], self.root.pk)
+        member_view = selectors.binary_tree(self.root, self.root, 2)
+        self.assertNotIn("id", member_view["root"])
+        self.assertNotIn("id", member_view["root"]["left"])
+
+    def test_the_admin_tree_page_knows_where_member_records_live(self):
+        self.client.force_login(self.root.user)
+        html = self.client.get(reverse("dashboard:network-tree")).content.decode()
+        self.assertIn(f'data-detail-url="{reverse("dashboard:member-detail", args=[0])}"', html)
+        member_html = self.client.get(reverse("portal:tree")).content.decode()
+        self.assertNotIn("data-detail-url", member_html)  # members cannot open other members' records

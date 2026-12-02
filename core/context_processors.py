@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import functools
+import hashlib
+from pathlib import Path
 from typing import Any
 
+from django.conf import settings
 from django.http import HttpRequest
 from django.utils.functional import SimpleLazyObject
 
@@ -17,6 +21,24 @@ from cart.selectors import (
 from catalog.selectors import get_category_tree
 from core.selectors import get_default_currency, get_display_currency
 from core.services import get_site_settings
+
+
+@functools.lru_cache(maxsize=1)
+def asset_version() -> str:
+    """
+    Changes whenever a script or stylesheet of the member and admin screens changes.
+
+    Static files are not renamed on release, so without this a browser can keep running an old script
+    against a new page (a button that shows but does nothing). It is worked out once per process.
+    """
+    digest = hashlib.sha1()
+    for folder in settings.STATICFILES_DIRS:
+        for sub in ("ui", "dashboard"):
+            for path in sorted((Path(folder) / sub).rglob("*")):
+                if path.suffix in (".js", ".css"):
+                    info = path.stat()
+                    digest.update(f"{path.name}:{info.st_size}:{int(info.st_mtime)}".encode())
+    return digest.hexdigest()[:10]
 
 
 def platform(request: HttpRequest) -> dict[str, Any]:
@@ -37,6 +59,7 @@ def platform(request: HttpRequest) -> dict[str, Any]:
         "brand_name": SimpleLazyObject(brand_name),
         "brand_logo": SimpleLazyObject(brand_logo_url),
         "csp_nonce": getattr(request, "csp_nonce", ""),
+        "asset_version": asset_version(),
         "member": SimpleLazyObject(current_member),
         "admin_perms": SimpleLazyObject(permissions),
     }

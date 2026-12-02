@@ -1,0 +1,67 @@
+{% load avatars money %}
+{# The levels view. Needs `ref` (see portal/referrals.py); `own` is true on a member's own page. #}
+{% if show_summary %}
+<section class="summary-strip" aria-label="Totals for everyone below">
+  <div class="panel"><p class="eyebrow">People</p><div class="stat">{{ ref.total_people }}</div></div>
+  <div class="panel"><p class="eyebrow">Earned</p><div class="stat">{{ ref.total_earned|inr }}</div></div>
+  <div class="panel"><p class="eyebrow">In holding</p><div class="stat">{{ ref.total_held|inr }}</div></div>
+</section>
+{% endif %}
+
+<nav class="level-tabs" aria-label="Referral levels">
+  {% for tab in ref.tabs %}
+  <a class="level-tab" href="{{ tab.url }}" {% if tab.current %}aria-current="page"{% endif %}>
+    <span class="level-tab__name">{{ tab.label }}</span>
+    <span class="level-tab__count" aria-label="{{ tab.people }} people">{{ tab.people }}</span>
+  </a>
+  {% endfor %}
+</nav>
+
+<section class="panel" aria-labelledby="level-title">
+  <div class="panel__head">
+    <h2 id="level-title">
+      {% if ref.current.is_all %}Everyone below{% if own %} you{% endif %}, all levels
+      {% elif ref.current.level == 1 %}Level 1: people {% if own %}you referred{% else %}referred{% endif %} directly
+      {% else %}Level {{ ref.current.level }}{% endif %}
+    </h2>
+    <span class="muted">{{ ref.current.people }} {{ ref.current.people|pluralize:"person,people" }}, {{ ref.current.activated }} activated</span>
+  </div>
+  <p class="muted level-rate">
+    {% if ref.current.is_all %}
+    {% elif not ref.plan %}There is no active compensation plan, so nothing is earned yet.
+    {% elif ref.current.rate_bps is None %}The current plan does not pay referral commission at level {{ ref.current.level }}.
+    {% else %}The current plan pays {{ ref.current.rate_bps|percent_of_bps }} at level {{ ref.current.level }}.{% endif %}
+    Earned from {% if ref.current.is_all %}everyone below{% else %}this level{% endif %} so far: <strong>{{ ref.current.earned|inr }}</strong>{% if ref.current.held %} ({{ ref.current.held|inr }} still held){% endif %}.
+  </p>
+
+  {% if ref.people %}
+  <ul class="referral-list">
+    {% for p in ref.people %}
+    <li class="referral">
+      {% avatar p.member "md" %}
+      <div class="referral__who">
+        <strong>{% if p.url %}<a href="{{ p.url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</strong>
+        <span class="muted">{{ p.member_id }}{% if p.sponsor %} · referred by {{ p.sponsor }}{% endif %}</span>
+        <span class="referral__meta">
+          {% if ref.current.is_all %}<span class="pill">Level {{ p.level }}</span>{% endif %}
+          <span class="pill {% if p.activated %}pill--ok{% else %}pill--wait{% endif %}">{% if p.activated %}Activated{% else %}Not yet{% endif %}</span>
+          <span class="muted">Joined {{ p.joined|date:"d M Y" }}</span>
+          <span class="muted">{{ p.directs }} direct {{ p.directs|pluralize:"referral,referrals" }}</span>
+          {% if p.status != "Active" %}<span class="muted">{{ p.status }}</span>{% endif %}
+        </span>
+      </div>
+      <div class="referral__earned">
+        <span class="muted">{% if own %}You earned{% else %}Earned{% endif %}</span>
+        <strong>{{ p.earned|inr }}</strong>
+        {% if p.held %}<span class="muted">{{ p.held|inr }} held</span>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% with page_obj=ref.page_obj %}{% include "portal/pager.html" %}{% endwith %}
+  {% elif ref.current.is_all or ref.current.level == 1 %}
+  <div class="empty">{% if own %}You have not referred anyone yet. Share your link or add a member from <a href="{% url 'portal:network' %}">My network</a>.{% else %}Nobody has been referred by this member yet.{% endif %}</div>
+  {% else %}
+  <div class="empty">Nobody is at level {{ ref.current.level }} yet. It fills as the people above grow their own teams.</div>
+  {% endif %}
+</section>

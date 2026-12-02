@@ -27,6 +27,7 @@ from dashboard.ops import (
     details,
     forms_block,
     link,
+    member_cell,
     page,
     paginate,
     run,
@@ -56,7 +57,7 @@ class LedgerFilter(ActionForm):
     member = forms.CharField(required=False, label="Member ID")
 
 
-@require_admin("wallets_view")
+@require_admin("wallets_view", log_read="ledger.wallets")
 @require_GET
 def wallets(request):
     form = LedgerFilter(request.GET or None)
@@ -72,7 +73,7 @@ def wallets(request):
     blocks = []
     if waiting:
         blocks.append(table("Adjustments awaiting a second approval", ["Requested by", "Member", "Wallet", "Amount", "Reason"], [
-            [a.requested_by, a.member.member_id, a.wallet, format_inr(a.amount) if a.wallet == "cash" else a.amount, a.reason] for a in waiting
+            [a.requested_by, member_cell(a.member), a.wallet, format_inr(a.amount) if a.wallet == "cash" else a.amount, a.reason] for a in waiting
         ]))
         if has_admin_perm(request.user, "wallets_adjust"):
             decisions = []
@@ -83,12 +84,12 @@ def wallets(request):
             blocks.append(forms_block("", decisions))
     blocks += [
         table("Cash journal", ["When", "Type", "Member", "Lines", "Amount", "Description"], [
-            [e.created_at, e.get_entry_type_display(), e.member.member_id if e.member else None,
+            [e.created_at, e.get_entry_type_display(), member_cell(e.member) if e.member else None,
              "\n".join(f"{'Dr' if line.direction == 'D' else 'Cr'} {line.account.get_kind_display()} {format_inr(line.amount_paise)}" for line in e.lines.all()),
              format_inr(e.amount_paise), e.description] for e in page_obj.object_list
         ], page=page_obj, empty="No journal entries."),
         table("Latest token entries", ["When", "Member", "Type", "Available", "Reserved", "Description"], [
-            [t.created_at, t.account.member.member_id, t.get_entry_type_display(), t.available_delta, t.reserved_delta, t.description]
+            [t.created_at, member_cell(t.account.member), t.get_entry_type_display(), t.available_delta, t.reserved_delta, t.description]
             for t in token_entries[:20]
         ], empty="No token entries."),
         table("System accounts", ["Account", "Balance"], [
@@ -203,7 +204,7 @@ def payout_list(request):
     return page(request, title="Withdrawals", section="payouts", filters=form,
                 actions=[link("Export CSV", "dashboard:payout-export", query=request.GET.urlencode()), link("Withdrawal settings", "dashboard:payout-settings")],
                 blocks=[table("", ["Reference", "Requested", "Member", "Amount", "To pay", "Status", "UTR"], [
-                    [Cell(p.reference, url=reverse("dashboard:payout-detail", args=[p.pk])), p.created_at, p.member.member_id,
+                    [Cell(p.reference, url=reverse("dashboard:payout-detail", args=[p.pk])), p.created_at, member_cell(p.member),
                      format_inr(p.amount_paise), format_inr(p.net_paise), _pill(p.status, p.get_status_display()),
                      getattr(getattr(p, "settlement", None), "utr", None)] for p in page_obj.object_list
                 ], page=page_obj, empty="No withdrawal requests.")])
@@ -224,7 +225,7 @@ _BUTTONS = [("review", "Start review"), ("approve", "Approve"), ("process", "Mar
             ("bank_failed", "Bank transfer failed"), ("reject", "Reject and return money")]
 
 
-@require_admin("payouts_review")
+@require_admin("payouts_review", log_read="payouts.payoutrequest")
 @require_GET
 def payout_detail(request, pk: int):
     payout = get_object_or_404(PayoutRequest.objects.select_related("member", "bank_account", "approved_by"), pk=pk)

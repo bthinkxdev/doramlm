@@ -1,0 +1,10 @@
+{% extends "portal/base.html" %}
+
+{% block title %}My referrals{% endblock %}
+
+{% block content %}
+<div class="page-title">
+  <h1>My referrals</h1>
+</div>
+{% include "portal/_referral_levels.html" with show_summary=True own=True %}
+{% endblock %}
