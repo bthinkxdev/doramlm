@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.db.models import Count, Q
 
 from members.photos import photo_url
 from network.models import BinaryPosition, SponsorNode
 
 MAX_TREE_DEPTH = 4  # at most 31 nodes per response
+SLOT_LIMIT = 20  # vacant-position results per search
 
 
 def public_node(position: BinaryPosition, *, full_name: bool = False) -> dict:
@@ -133,3 +135,43 @@ def sponsor_level_counts(member, levels: int = 10) -> list[dict]:
         .order_by("depth")
     )
     return [{"level": r["depth"] - node.depth, "total": r["total"], "activated": r["activated"]} for r in rows]
+
+
+def open_slots(scope_member, *, query: str = "", full_name: bool = False, limit: int = SLOT_LIMIT) -> list[dict]:
+    """
+    Members of ``scope_member``'s binary team, the member included, that still have a free position.
+
+    This is the only list a person adding someone may choose a placement from, so it never reaches
+    outside the scope: not another leg of the tree, not the people above, not the platform.
+    ``query`` narrows by member ID prefix or part of the name. Nearest to the scope member first, left to right.
+    """
+    root = BinaryPosition.objects.filter(member=scope_member).first()
+    if root is None:
+        return []
+    queryset = BinaryPosition.objects.select_related("member").filter(
+        path__startswith=root.path, child_count__lt=2, depth__lt=settings.BINARY_MAX_DEPTH
+    )
+    term = (query or "").strip()[:60]
+    if term:
+        queryset = queryset.filter(Q(member__member_id__istartswith=term) | Q(member__full_name__icontains=term))
+    positions = list(queryset.order_by("depth", "path")[: max(1, min(limit, 50))])
+    taken: dict[int, set] = {}
+    for parent_id, side in BinaryPosition.objects.filter(parent_id__in=[p.member_id for p in positions]).values_list(
+        "parent_id", "side"
+    ):
+        taken.setdefault(parent_id, set()).add(side)
+    slots = []
+    for position in positions:
+        used = taken.get(position.member_id, set())
+        slots.append(
+            {
+                "member_id": position.member.member_id,
+                "name": position.member.full_name if full_name else display_name(position.member.full_name),
+                "photo": photo_url(position.member),
+                "is_scope": position.pk == root.pk,
+                "leg": "" if position.pk == root.pk else position.path[len(root.path)],
+                "row": position.depth - root.depth,
+                "free": [side for side in ("L", "R") if side not in used],
+            }
+        )
+    return slots

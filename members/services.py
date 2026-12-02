@@ -140,6 +140,19 @@ def register_member(
     sponsor = find_by_code(data.sponsor_code)
     if sponsor is None or sponsor.status != MemberStatus.ACTIVE:
         errors["sponsor_code"] = "Enter the referral code of an active member."
+    if registered_by is not None and registered_by.status != MemberStatus.ACTIVE:
+        raise BusinessError("Your account must be in good standing to add members.", code="not_allowed")
+    parent = None
+    if "sponsor_code" not in errors:
+        # A member may only add people they sponsor, or that someone in their own team sponsors.
+        if registered_by is not None and not network.is_within_binary_subtree(registered_by, sponsor):
+            errors["sponsor_code"] = "You can only add people referred by you or by someone in your team."
+        elif data.parent_code:
+            parent = find_by_code(data.parent_code)
+            if parent is None or not network.is_within_binary_subtree(sponsor, parent):
+                errors["parent_code"] = "The placement member must be in the sponsor's binary team."
+            elif registered_by is not None and not network.is_within_binary_subtree(registered_by, parent):
+                errors["parent_code"] = "You can only place someone inside your own team."
     if errors:
         raise RegistrationError(errors)
 
@@ -175,11 +188,15 @@ def register_member(
         ) from exc
 
     network.create_sponsor_link(member, sponsor)
-    if data.parent_code:
-        parent = find_by_code(data.parent_code)
-        if parent is None or not network.is_within_binary_subtree(sponsor, parent):
-            raise RegistrationError({"parent_code": "The placement member must be in the sponsor's binary team."})
-        network.place_member(member, parent, data.side, mode="manual", actor=actor)
+    if parent is not None:
+        try:
+            side = network.resolve_slot(parent, data.side)
+        except network.PlacementTaken:
+            raise  # a taken position keeps its own error (409): another request got there first
+        except BusinessError as exc:
+            field = "side" if exc.code in ("choose_side", "invalid_side") else "parent_code"
+            raise RegistrationError({field: exc.message}) from exc
+        network.place_member(member, parent, side, mode="manual", actor=actor)
     else:
         strategy = version.placement_strategy if version else network.Strategy.BALANCED
         network.auto_place(member, sponsor, preference=data.preference, strategy=strategy, actor=actor)

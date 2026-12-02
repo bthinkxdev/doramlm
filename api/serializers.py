@@ -43,6 +43,20 @@ class RegistrationInput(serializers.Serializer):
     password = serializers.CharField(max_length=128, required=False, default="", trim_whitespace=False)
 
 
+class AddMemberInput(serializers.Serializer):
+    """A member adding someone to their team. The server, not this form, decides where they may go."""
+
+    sponsor_code = serializers.CharField(max_length=16, required=False, default="", allow_blank=True)
+    full_name = serializers.CharField(max_length=150)
+    mobile = serializers.CharField(max_length=15)
+    email = serializers.EmailField()
+    username = serializers.CharField(max_length=150)
+    password = serializers.CharField(max_length=128, trim_whitespace=False)
+    accept_agreement = serializers.BooleanField()
+    parent_code = serializers.CharField(max_length=16, required=False, default="", allow_blank=True)
+    side = serializers.ChoiceField(choices=["L", "R"], required=False, default="", allow_blank=True)
+
+
 class KycInput(serializers.Serializer):
     document_type = serializers.ChoiceField(choices=["pan", "aadhaar", "passport", "voter_id", "driving_licence"])
     number = serializers.CharField(max_length=24)

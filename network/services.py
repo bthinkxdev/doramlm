@@ -133,6 +133,28 @@ def find_open_position(sponsor_member, preference: str, strategy: str) -> tuple[
     return open_node.member_id, Side.LEFT if Side.LEFT not in taken else Side.RIGHT
 
 
+def resolve_slot(parent_member, side: str = "") -> str:
+    """
+    The side to use under ``parent_member``: the one asked for if it is free, or the only free one.
+
+    Raises a clear error when nothing is free, when the side asked for is taken, and when both are
+    free but none was chosen (a person must decide that, it changes the tree).
+    """
+    taken = set(BinaryPosition.objects.filter(parent=parent_member).values_list("side", flat=True))
+    free = [value for value in (Side.LEFT, Side.RIGHT) if value not in taken]
+    if not free:
+        raise BusinessError("That member has no free position. Choose another member.", code="no_free_side")
+    if side:
+        if side not in Side.values:
+            raise BusinessError("Choose the left or the right position.", code="invalid_side")
+        if side in taken:
+            raise PlacementTaken("That position is already taken. Choose the other side or another member.")
+        return side
+    if len(free) == 1:
+        return free[0]
+    raise BusinessError("Both positions are free. Choose left or right.", code="choose_side")
+
+
 @transaction.atomic
 def auto_place(member, sponsor_member, *, preference: str = Preference.AUTO, strategy: str = Strategy.BALANCED, actor=None) -> BinaryPosition:
     """Spillover placement. Retries when a concurrent registration takes the chosen slot."""

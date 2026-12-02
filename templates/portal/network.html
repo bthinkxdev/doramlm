@@ -4,7 +4,40 @@
 {% block title %}My network{% endblock %}
 
 {% block content %}
-<div class="page-title"><h1>My network</h1><a class="btn btn-outline-secondary" href="{% url 'portal:network-export' %}">Download CSV</a></div>
+<div class="page-title">
+  <h1>My network</h1>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'portal:network-export' %}">Download CSV</a>
+    <button type="button" class="btn btn-primary" data-dialog-open="add-member">Add a member</button>
+  </div>
+</div>
+
+<dialog class="dialog" id="add-member" aria-labelledby="add-member-title">
+  <div class="dialog__head">
+    <h2 class="h5 mb-0" id="add-member-title">Add a member</h2>
+    <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
+  </div>
+  <form data-api="{% url 'api:add-member' %}" data-success="reload">
+    <div class="mb-2">
+      <label class="form-label" for="am_sponsor">Referral (sponsor) code or ID</label>
+      <input class="form-control text-uppercase" id="am_sponsor" name="sponsor_code" value="{{ own_code }}" maxlength="16" required>
+      <div class="form-text">This is you. Change it only if someone else in your team referred this person.</div>
+    </div>
+    <div class="mb-2"><label class="form-label" for="am_name">Full name (as on their ID)</label><input class="form-control" id="am_name" name="full_name" autocomplete="off" maxlength="150" required></div>
+    <div class="mb-2"><label class="form-label" for="am_mobile">Mobile number</label><input class="form-control" id="am_mobile" name="mobile" type="tel" autocomplete="off" required></div>
+    <div class="mb-2"><label class="form-label" for="am_email">Email</label><input class="form-control" id="am_email" name="email" type="email" autocomplete="off" required></div>
+    <div class="mb-2"><label class="form-label" for="am_username">Username</label><input class="form-control" id="am_username" name="username" autocomplete="off" minlength="4" required></div>
+    <div class="mb-2"><label class="form-label" for="am_password">Temporary password</label><input class="form-control" id="am_password" name="password" type="password" autocomplete="new-password" minlength="10" required><div class="form-text">At least 10 characters. Share it with them privately and ask them to change it after signing in.</div></div>
+    <input type="hidden" name="parent_code" value="">
+    <input type="hidden" name="side" value="">
+    {% include "portal/_placement_picker.html" with slots_url=slots_url %}
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="am_agree" name="accept_agreement" required>
+      <label for="am_agree">They have accepted the member agreement (version {{ agreement_version }}), the <a href="{% url 'core:terms-of-service' %}" target="_blank" rel="noopener">terms</a> and the <a href="{% url 'core:privacy-policy' %}" target="_blank" rel="noopener">privacy policy</a>.</label>
+    </div>
+    <button class="btn btn-primary w-100" type="submit">Add member</button>
+  </form>
+</dialog>
 
 <section class="panel">
   <div class="copy-row">

@@ -75,6 +75,8 @@ class Action:
     style: str = "primary"
     help: str = ""
     collapsed: bool = False
+    include: str = ""  # a template shown after the fields
+    slots_url: str = ""  # used by the position picker
 
     @property
     def multipart(self) -> bool:

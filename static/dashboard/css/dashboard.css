@@ -898,7 +898,3 @@ a {
   .ops-details { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .ops-details dd { margin-bottom: 10px; }
 }
-.ops-dialog { border: 0; border-radius: 12px; padding: 20px; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
-.ops-dialog::backdrop { background: rgba(15, 23, 21, .55); }
-.ops-dialog__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-.ops-dialog .ops-form > h3 { display: none; }

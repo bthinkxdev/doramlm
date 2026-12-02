@@ -14,6 +14,7 @@
       {% endif %}
     {% endfor %}
   {% endif %}
+  {% if action.include %}{% include action.include with slots_url=action.slots_url own_code="" %}{% endif %}
   <button type="submit" class="btn btn-{{ action.style }}">{{ action.submit }}</button>
 </form>
 {% if action.collapsed %}</details>{% endif %}

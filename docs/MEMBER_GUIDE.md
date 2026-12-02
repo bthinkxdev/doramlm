@@ -22,6 +22,25 @@ withdrawals, orders and alerts.
 * **Rows:** row 1 is the 2 places directly below you, row 2 the 4 places below those, and so on.
   A row is complete only when every place in it is filled by someone who meets the condition.
 
+## Adding a member
+
+On **My network**, choose **Add a member** (top right) and fill in the person's details and a temporary
+password, which you share with them privately. Then choose where to place them:
+
+* **Directly under me** is offered first when one of your two places is free. If only one side is free,
+  that side is used. If both are free you choose left or right.
+* If your own places are full, or you want them deeper in your team, search your team by name or
+  member ID. The list shows only members of your own team who still have a free place, which side of
+  you they are on, and which of their sides are free. Pick one; if both of their sides are free you
+  choose the side.
+* **Referral (sponsor)** is you unless someone else in your team referred this person. Enter that
+  member's ID or code and the list switches to their team. You cannot add someone referred by a member
+  outside your team.
+
+The server checks every choice again, so a place outside your team is refused even if the form is altered.
+People who join through a referral link are placed automatically in the next free place in their
+sponsor's team.
+
 ## Earnings
 
 **Earnings** lists each amount, its source and its state:

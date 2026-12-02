@@ -57,7 +57,7 @@ The shop is laid out like a grocery app for household goods.
 | Task | Where and how |
 |---|---|
 | Check the business | **Business overview** |
-| Register or find a member | **Members** |
+| Register or find a member | **Members**. **Register a member** (top right) opens a form: type the referral code and the vacant positions in that member's team are listed to choose from (search by name or ID). |
 | Activate, suspend, adjust a wallet, correct placement | Member page; each needs a reason |
 | View the network | **Binary tree** |
 | Verify identity and bank accounts | **Identity checks**. Open the document, then approve or reject with a reason. You cannot review your own. |

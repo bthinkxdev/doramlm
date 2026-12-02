@@ -13,8 +13,8 @@
 
 {% block content %}
 {% for action in modal_actions %}
-<dialog class="ops-dialog" id="dialog-{{ forloop.counter }}" aria-labelledby="dialog-{{ forloop.counter }}-title">
-  <div class="ops-dialog__head">
+<dialog class="dialog" id="dialog-{{ forloop.counter }}" aria-labelledby="dialog-{{ forloop.counter }}-title">
+  <div class="dialog__head">
     <h2 class="h5 mb-0" id="dialog-{{ forloop.counter }}-title">{{ action.title }}</h2>
     <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
   </div>

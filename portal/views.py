@@ -158,6 +158,9 @@ def network_view(request, member):
         "network",
         {
             "referral_link": referral_link(member),
+            "own_code": member.referral_code,
+            "slots_url": reverse("api:placement-slots"),
+            "agreement_version": settings.MEMBER_AGREEMENT_VERSION,
             "sponsor": {"member_id": sponsor.member_id, "name": network.display_name(sponsor.full_name)} if sponsor else None,
             "levels": network.sponsor_level_counts(member),
             "team": team,

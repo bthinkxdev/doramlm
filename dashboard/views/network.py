@@ -6,7 +6,7 @@ import secrets
 
 from django import forms
 from django.db.models import Q
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
@@ -60,15 +60,15 @@ class MemberFilter(ActionForm):
 
 
 class RegisterForm(ActionForm):
-    sponsor_code = forms.CharField(label="Sponsor code or member ID", max_length=16)
+    sponsor_code = forms.CharField(label="Referral (sponsor) code or member ID", max_length=16)
     full_name = forms.CharField(max_length=150)
     email = forms.EmailField()
     mobile = forms.CharField(max_length=15)
     username = forms.CharField(max_length=150)
     password = forms.CharField(widget=forms.PasswordInput, help_text="Temporary password, at least 10 characters.")
-    preference = forms.ChoiceField(choices=[("auto", "No preference"), ("left", "Left"), ("right", "Right")])
-    parent_code = forms.CharField(required=False, label="Exact placement parent (optional)")
-    side = forms.ChoiceField(required=False, choices=[("", "—"), ("L", "Left"), ("R", "Right")])
+    # Chosen in the position picker below (it fills these two); the server re-checks both.
+    parent_code = forms.CharField(required=False, widget=forms.HiddenInput)
+    side = forms.ChoiceField(required=False, choices=[("", "—"), ("L", "Left"), ("R", "Right")], widget=forms.HiddenInput)
     accept_agreement = forms.BooleanField(label="The applicant accepted the member agreement")
 
 
@@ -145,7 +145,12 @@ def member_list(request):
             table("", ["Member ID", "Name", "Sponsor", "Status", "Activation", "Identity", "Joined"], rows,
                   page=page_obj, empty="No members match. Create the root member with the bootstrap_root_member command."),
         ],
-        modal_actions=[Action("Register a member", reverse("dashboard:member-register"), "Register", RegisterForm())] if can_manage else (),
+        modal_actions=[
+            Action(
+                "Register a member", reverse("dashboard:member-register"), "Register", RegisterForm(),
+                include="portal/_placement_picker.html", slots_url=reverse("dashboard:member-slots"),
+            )
+        ] if can_manage else (),
     )
 
 
@@ -161,6 +166,21 @@ def member_export(request):
     )
     header = ["Member ID", "Name", "Email", "Mobile", "Status", "Activated", "KYC", "Sponsor", "Side", "Joined"]
     return csv_response("members.csv", header, rows)
+
+
+@require_admin("members_manage")
+@require_GET
+def member_slots(request):
+    """Vacant positions in the typed sponsor's team, for the Register pop-up. Never the whole network."""
+    sponsor = members.find_by_code(request.GET.get("sponsor", ""))
+    if sponsor is None or sponsor.status != "active":
+        return JsonResponse({"error": {"message": "Enter the referral code of an active member."}}, status=400)
+    return JsonResponse(
+        {
+            "sponsor": {"member_id": sponsor.member_id, "name": sponsor.full_name, "is_me": False},
+            "slots": network_selectors.open_slots(sponsor, query=request.GET.get("q", ""), full_name=True),
+        }
+    )
 
 
 @require_admin("members_manage")

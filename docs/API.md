@@ -45,6 +45,8 @@ are rupee strings. Amounts you send are rupees with at most two decimals.
 | Method and path | Notes |
 |---|---|
 | `GET members/me/` | Profile, sponsor (id and short name), team counts |
+| `POST members/me/add/` † | Add a member to your own team: `full_name`, `mobile`, `email`, `username`, `password`, `accept_agreement`, optional `sponsor_code` (default: you; must be you or in your team), `parent_code` and `side` (L or R). A single free side is chosen automatically; both free needs `side`. A position outside your team is refused. |
+| `GET members/me/placement-slots/` | Vacant positions you may choose from: `?sponsor=` (default you; must be in your team) and `?q=` (name or member ID). At most 20, nearest first, with `free` sides and short names. |
 | `POST members/me/kyc/` † | Multipart: `document_type` (pan, aadhaar, passport, voter_id, driving_licence), `number`, `document` (PDF, JPG, PNG, 5 MB) |
 | `POST members/me/verify-email/` † | Sends the verification link |
 | `GET referrals/` | Direct referrals |

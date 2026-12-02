@@ -25,6 +25,7 @@ from members import photos
 from members import services as members
 from members.models import Member
 from network import selectors as network
+from network import services as network_services
 from network.models import BinaryPosition
 from notifications.models import Notification
 from orders.models import Order
@@ -110,6 +111,44 @@ def member_register(request):
     if user is None:
         login(request._request, member.user, backend="django.contrib.auth.backends.ModelBackend")
     return Response({"member_id": member.member_id, "redirect": reverse("portal:home")}, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([IsMember])
+@throttle_classes([SensitiveThrottle])
+def member_add(request):
+    """A member adds someone to their own team. The sponsor defaults to the member."""
+    data = valid(s.AddMemberInput, request)
+    data["sponsor_code"] = data["sponsor_code"].strip() or request.member.referral_code
+    added = members.register_member(
+        members.Registration(**data), registered_by=request.member, actor=request.user, request=request._request
+    )
+    return Response({"member_id": added.member_id, "message": f"{added.full_name} was added as {added.member_id}."}, status=201)
+
+
+@api_view(["GET"])
+@permission_classes([IsMember])
+def placement_slots(request):
+    """Vacant positions the signed-in member may choose from: their sponsor's team, inside their own."""
+    member = request.member
+    code = request.query_params.get("sponsor", "").strip()
+    sponsor = members.find_by_code(code) if code else member
+    if (
+        sponsor is None
+        or sponsor.status != "active"
+        or not network_services.is_within_binary_subtree(member, sponsor)
+    ):
+        raise BusinessError("Enter the referral code of yourself or someone in your team.", code="invalid_sponsor")
+    return Response(
+        {
+            "sponsor": {
+                "member_id": sponsor.member_id,
+                "name": network.display_name(sponsor.full_name),
+                "is_me": sponsor.pk == member.pk,
+            },
+            "slots": network.open_slots(sponsor, query=request.query_params.get("q", "")),
+        }
+    )
 
 
 @api_view(["GET"])

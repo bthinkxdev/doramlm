@@ -164,6 +164,7 @@ urlpatterns += [
     path("business/", system.business_overview, name="business"),
     path("members/", network.member_list, name="member-list"),
     path("members/register/", network.member_register, name="member-register"),
+    path("members/slots/", network.member_slots, name="member-slots"),
     path("members/export/", network.member_export, name="member-export"),
     path("members/<int:pk>/", network.member_detail, name="member-detail"),
     path("members/<int:pk>/action/", network.member_action, name="member-action"),

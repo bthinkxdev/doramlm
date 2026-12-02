@@ -1,0 +1,18 @@
+{% load static %}
+{# Position picker. Fills the form's parent_code and side; the server checks both again. The radios below are #}
+{# tied to a form that does not exist, so they are never submitted themselves. #}
+<fieldset class="placer" data-placer data-slots-url="{{ slots_url }}">
+  <legend class="form-label">Where to place them</legend>
+  <p class="placer__sponsor muted" data-placer-sponsor aria-live="polite"></p>
+  <label class="visually-hidden" for="placer-search">Search by name or member ID</label>
+  <input class="form-control" id="placer-search" type="search" data-placer-search placeholder="Search by name or member ID" autocomplete="off" maxlength="60">
+  <div class="placer__list" data-placer-list role="radiogroup" aria-label="Vacant positions"></div>
+  <div class="placer__side" data-placer-side hidden>
+    <span class="form-label mb-1">Both sides are free. Which side?</span>
+    <label class="placer__choice"><input type="radio" name="placer-side" form="placer-none" value="L"> Left</label>
+    <label class="placer__choice"><input type="radio" name="placer-side" form="placer-none" value="R"> Right</label>
+  </div>
+  <p class="placer__note" data-placer-note aria-live="polite"></p>
+  <noscript><p class="muted">Without JavaScript the new member is placed automatically in the next free position.</p></noscript>
+</fieldset>
+<script type="module" src="{% static 'ui/js/modules/placement-picker.js' %}"></script>
