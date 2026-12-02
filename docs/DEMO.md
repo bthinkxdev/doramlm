@@ -97,7 +97,11 @@ checked against a backup copy record by record. It also:
   its own background events.
 
 It refuses to run if the database already has members (so it cannot run twice) or if a plan is already
-in force. **Back the database up first.** Members sign in with the password you chose.
+in force. **Back the database up first.** Members sign in with the password you chose (at least 10
+characters; a weak one is refused before anything is written).
+
+A run that is interrupted part-way is not resumable and leaves a partial network that blocks a second run.
+Restore the backup and run it again.
 
 ### Putting the same data on another server
 

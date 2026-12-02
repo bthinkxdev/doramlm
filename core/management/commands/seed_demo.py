@@ -16,6 +16,8 @@ first also refuses outside demonstration mode, so it cannot touch a real databas
 from __future__ import annotations
 
 from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 
@@ -53,6 +55,12 @@ class Command(BaseCommand):
                 "(for a demonstration database: delete db.demo.sqlite3, demo_media and demo_private_media, "
                 "then run migrate)."
             )
+        if options["password"]:
+            # Checked first: a rejection halfway through would leave a half-built network behind.
+            try:
+                validate_password(options["password"])
+            except ValidationError as exc:
+                raise CommandError("The password is not acceptable: " + " ".join(exc.messages)) from exc
         members, days = options["members"], options["days"]
         if not 8 <= members <= 300 or not 14 <= days <= 180:
             raise CommandError("--members must be 8 to 300 and --days 14 to 180.")

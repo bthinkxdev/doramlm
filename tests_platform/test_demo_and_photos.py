@@ -131,6 +131,16 @@ class DemoCommandTests(TestCase):
             call_command("seed_demo")
         self.assertFalse(Member.objects.exists())
 
+    def test_a_weak_password_is_refused_before_anything_is_written(self):
+        from compensation.models import CompensationPlan
+
+        f.superuser("owner")
+        with self.assertRaises(CommandError) as raised:
+            call_command("seed_demo", into_existing=True, password="short9")
+        self.assertIn("password", str(raised.exception).lower())
+        self.assertFalse(Member.objects.exists())
+        self.assertFalse(CompensationPlan.objects.exists())
+
     def test_the_same_seed_gives_the_same_people(self):
         from demo.people import make_people
 
