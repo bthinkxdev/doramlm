@@ -28,8 +28,7 @@ env/
 
 # Django: data, uploads and build output never belong in the repository
 # Databases hold customer data and keys. Never commit one, not even a temporary copy.
-*.sqlite3
-*.sqlite3-*
+
 *.db
 *.log
 local_settings.py
