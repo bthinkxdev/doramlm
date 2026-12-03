@@ -166,7 +166,8 @@ def _upload(name: str, data: bytes) -> SimpleUploadedFile:
 
 class Simulation:
     def __init__(
-        self, *, member_count: int, days: int, seed: int, password: str, log: Callable[[str], None], existing: bool = False
+        self, *, member_count: int, days: int, seed: int, password: str, log: Callable[[str], None], existing: bool = False,
+        presentation: bool = False,
     ):
         self.count = max(member_count, 8)
         self.days = max(days, 14)
@@ -175,9 +176,12 @@ class Simulation:
         self.password = password
         self.log = log
         self.existing = existing  # add to a database that already holds real records
+        # A tidy network for showing the system: numbered members in a full binary tree, each referred by the
+        # member above them, everyone activated by a purchase, and no identity checks, banks or withdrawals.
+        self.presentation = presentation
         self.outbox_floor = 0
         self.report = Report()
-        self.people = people_data.make_people(self.count, seed)
+        self.people = (people_data.numbered_people if presentation else people_data.make_people)(self.count, seed)
         self.participants: dict[int, Participant] = {}
         self.ordered: list[Participant] = []  # joined members, in order
         self.scheduled: dict[int, list[Callable[[], None]]] = defaultdict(list)
@@ -274,7 +278,7 @@ class Simulation:
         plans.update_settings(
             version,
             {
-                "commission_holding_days": 3,
+                "commission_holding_days": 0,
                 "referral_enabled": True,
                 "referral_max_total_bps": 1500,
                 "referral_repurchase_only": True,
@@ -326,10 +330,16 @@ class Simulation:
         return self.rng.choices(self.ordered, weights)[0]
 
     def join(self, person: people_data.Person) -> None:
-        sponsor = self.pick_sponsor()
-        preference = self.rng.choices(
-            [network.Preference.AUTO, network.Preference.LEFT, network.Preference.RIGHT], [5, 3, 3]
-        )[0]
+        if self.presentation:
+            slot = len(self.ordered)  # the n-th joiner goes under joiner (n-1)//2, left first: levels fill in order
+            sponsor = self.ordered[(slot - 1) // 2]
+            placement = {"parent_code": sponsor.member.member_id, "side": "L" if slot % 2 else "R"}
+        else:
+            sponsor = self.pick_sponsor()
+            preference = self.rng.choices(
+                [network.Preference.AUTO, network.Preference.LEFT, network.Preference.RIGHT], [5, 3, 3]
+            )[0]
+            placement = {"preference": preference}
         member = members_services.register_member(
             Registration(
                 full_name=person.full_name,
@@ -339,7 +349,7 @@ class Simulation:
                 accept_agreement=True,
                 username=person.username,
                 password=self.password,
-                preference=preference,
+                **placement,
             )
         )
         self.stamp_user(member.user)
@@ -354,6 +364,10 @@ class Simulation:
     def plan_life(self, participant: Participant) -> None:
         """Decide, once, what this member does over the following weeks."""
         rng = self.rng
+        if self.presentation:
+            self.later(0, lambda p=participant: self.verify_email(p))
+            self.later(0, lambda p=participant: self.buy_kit(p))
+            return
         if rng.random() < 0.9:
             self.later(rng.randint(0, 2), lambda p=participant: self.verify_email(p))
         if rng.random() < JOIN_BUY_RATE:

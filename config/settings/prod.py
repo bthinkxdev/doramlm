@@ -9,6 +9,8 @@ DEBUG = False
 
 if USING_SQLITE:
     raise ImproperlyConfigured("Production needs a PostgreSQL DATABASE_URL; SQLite is for temporary local work only.")
+if COMPENSATION_UNLOCKED_FOR_TESTING:
+    raise ImproperlyConfigured("COMPENSATION_UNLOCKED_FOR_TESTING must be off in production: approved plans must stay locked.")
 if SECRET_KEY == DEV_SECRET_KEY or SECRET_KEY.startswith("change-me") or len(SECRET_KEY) < 40:
     raise ImproperlyConfigured("Set a random SECRET_KEY of at least 40 characters.")
 if not FIELD_ENCRYPTION_KEYS:

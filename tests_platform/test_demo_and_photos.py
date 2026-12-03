@@ -175,6 +175,31 @@ class SimulationTests(TemporaryMedia):
         self.assertLess(abs((timezone.now() - now).total_seconds()), 5)
 
 
+class PresentationTests(TemporaryMedia):
+    """``--presentation``: the administrator and numbered members in a full binary tree, with nothing else."""
+
+    def test_fifteen_numbered_members_fill_four_levels_each_under_their_sponsor(self):
+        from demo.simulate import Simulation
+        from network.models import BinaryPosition
+        from members.models import KycSubmission
+
+        f.superuser("owner")
+        f.currency()
+        report = Simulation(
+            member_count=15, days=30, seed=1, password="Demo-Passw0rd-Test-91", log=lambda text: None, existing=True,
+            presentation=True,
+        ).run()
+        self.assertEqual((report.problems, report.failed_events, report.payouts), ([], 0, {}))
+        self.assertEqual(sorted(Member.objects.values_list("full_name", flat=True)), sorted(["Admin"] + [f"Member {n}" for n in range(1, 15)]))
+        self.assertEqual(Member.objects.filter(activated_at__isnull=True).count(), 0)
+        levels = {}
+        for position in BinaryPosition.objects.select_related("member__sponsor_node"):
+            levels[position.depth] = levels.get(position.depth, 0) + 1
+            self.assertEqual(position.parent_id, position.member.sponsor_node.sponsor_id)
+        self.assertEqual(levels, {0: 1, 1: 2, 2: 4, 3: 8})
+        self.assertFalse(KycSubmission.objects.exists())
+
+
 class ExistingDatabaseTests(TemporaryMedia):
     """``--into-existing`` adds to a database that already holds real records, and changes none of them."""
 

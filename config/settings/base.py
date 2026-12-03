@@ -310,6 +310,9 @@ ACCOUNTS_GUEST_TOKEN_MAX_AGE = env.int("ACCOUNTS_GUEST_TOKEN_MAX_AGE", default=8
 # --- Business policy switches ---------------------------------------------------------------
 # Require a different person to approve compensation plans and settle approved payouts.
 COMPENSATION_REQUIRE_SECOND_APPROVER = env.bool("COMPENSATION_REQUIRE_SECOND_APPROVER", default=False)
+# Testing and demonstration only: lets administrators edit any plan version, whatever its state, and
+# edit the compensation tables in the Django admin. Production refuses to start with this on.
+COMPENSATION_UNLOCKED_FOR_TESTING = env.bool("COMPENSATION_UNLOCKED_FOR_TESTING", default=False)
 PAYOUT_REQUIRE_SECOND_APPROVER = env.bool("PAYOUT_REQUIRE_SECOND_APPROVER", default=False)
 # Manual adjustments at or above these sizes need a second administrator (0 = never).
 ADJUSTMENT_SECOND_APPROVAL_PAISE = env.int("ADJUSTMENT_SECOND_APPROVAL_PAISE", default=0)

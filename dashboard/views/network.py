@@ -7,10 +7,11 @@ import secrets
 from urllib.parse import urlencode
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.db.models import Q
 from django.http import FileResponse, Http404, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
@@ -89,6 +90,17 @@ class ProfileForm(ActionForm):
     mobile = forms.CharField(max_length=15)
     username = forms.CharField(max_length=150)
     reason = forms.CharField(max_length=300, help_text="Required. Saved in the audit trail with what changed.")
+
+
+class IdentifiersForm(ActionForm):
+    member_id = forms.CharField(max_length=16, label="Member ID")
+    referral_code = forms.CharField(max_length=16)
+    reason = forms.CharField(max_length=300, help_text="Required. Saved in the audit trail with the old and new values.")
+
+
+class SponsorForm(ActionForm):
+    sponsor_code = forms.CharField(label="Referred by (member ID or referral code)", max_length=16)
+    reason = forms.CharField(max_length=300, help_text="Required. Saved in the audit trail with the old and new sponsor.")
 
 
 class PhotoForm(ActionForm):
@@ -319,8 +331,15 @@ def member_detail(request, pk: int):
             "Edit profile", url, "Save changes",
             ProfileForm(initial={"full_name": member.full_name, "email": member.email, "mobile": member.mobile, "username": member.user.username}),
             {"action": "profile"}, confirm="Save these changes to the member's details?",
-            help="Name, contact details and sign-in name. The member ID, referral code, placement and money records cannot be changed here.",
+            help="Name, contact details and sign-in name. Money records cannot be changed here.",
         ))
+        if settings.COMPENSATION_UNLOCKED_FOR_TESTING:
+            actions.append(Action(
+                "Change member ID and referral code", url, "Save IDs",
+                IdentifiersForm(initial={"member_id": member.member_id, "referral_code": member.referral_code}),
+                {"action": "identifiers"}, style="danger", confirm="Change this member's ID or referral code?",
+                help="Development site only. Links and codes already shared stop working. Old and new values are kept in the status history and the audit log.",
+            ))
         actions.append(Action("Change photo", url, "Upload photo", PhotoForm(), {"action": "photo"}))
         if member.photo:
             actions.append(Action("Remove photo", url, "Remove photo", ReasonForm(), {"action": "photo_remove"}, style="danger",
@@ -328,19 +347,28 @@ def member_detail(request, pk: int):
     if perms("wallets_adjust"):
         actions.append(Action("Adjust a wallet", url, "Request adjustment", AdjustForm(initial={"key": secrets.token_hex(16)}), {"action": "adjust"},
                               confirm="Post this wallet adjustment?", help="Adjustments are permanent ledger entries and are audited."))
+    if perms("network_manage") and sponsor and settings.COMPENSATION_UNLOCKED_FOR_TESTING:
+        actions.append(Action(
+            "Change who referred this member", url, "Change sponsor", SponsorForm(initial={"sponsor_code": sponsor.member_id}),
+            {"action": "sponsor"}, style="danger", confirm="Move this member and everyone they referred under a new sponsor?",
+            help="Development site only. Their referral team moves with them; the binary placement does not. Income already paid is never taken back.",
+        ))
     if perms("network_manage") and position.parent:
         actions.append(Action("Correct binary placement", url, "Move branch", MoveForm(), {"action": "move"}, style="danger",
                               confirm="Move this member and everyone below them?", help="Not possible once business volume has been booked from this branch, or once pairs above it have been paid."))
     if actions:
         blocks.append(forms_block("Actions", actions))
     return page(request, title=f"{member.member_id} · {member.full_name}", section="members", blocks=blocks,
-                actions=[link("All members", "dashboard:member-list"), link("Binary tree", "dashboard:network-tree", query=f"member={member.member_id}")])
+                actions=[link("All members", "dashboard:member-list"), link("Binary tree", "dashboard:network-tree", query=f"member={member.member_id}")]
+                + ([link("Edit member", "dashboard:member-detail", member.pk, fragment="actions")] if perms("members_edit") else []))
 
 
 _ACTION_PERMISSION = {"activate": "members_manage", "status": "members_manage", "evaluate": "members_manage", "adjust": "wallets_adjust", "move": "network_manage",
-                      "profile": "members_edit", "photo": "members_edit", "photo_remove": "members_edit"}
+                      "profile": "members_edit", "photo": "members_edit", "photo_remove": "members_edit",
+                      "identifiers": "members_edit", "sponsor": "network_manage"}
 _ACTION_FORM = {"activate": ReasonForm, "status": StatusForm, "adjust": AdjustForm, "move": MoveForm,
-                "profile": ProfileForm, "photo": PhotoForm, "photo_remove": ReasonForm}
+                "profile": ProfileForm, "photo": PhotoForm, "photo_remove": ReasonForm,
+                "identifiers": IdentifiersForm, "sponsor": SponsorForm}
 
 
 @require_admin("members_view")
@@ -365,6 +393,15 @@ def member_action(request, pk: int):
     if action == "profile":
         return run(request, lambda: members.update_profile(member, full_name=data["full_name"], email=data["email"], mobile=data["mobile"], username=data["username"],
                                                            reason=data["reason"], actor=request.user, request=request), "Profile updated.", back=back)
+    if action == "identifiers":
+        return run(request, lambda: members.change_identifiers(member, member_id=data["member_id"], referral_code=data["referral_code"],
+                                                               reason=data["reason"], actor=request.user, request=request), "Member ID and referral code updated.", back=back)
+    if action == "sponsor":
+        new_sponsor = members.find_by_code(data["sponsor_code"])
+        if new_sponsor is None:
+            messages.error(request, "No member has that ID or referral code.")
+            return redirect(back)
+        return run(request, lambda: members.change_sponsor(member, new_sponsor, reason=data["reason"], actor=request.user, request=request), "Sponsor changed.", back=back)
     if action == "photo":
         return run(request, lambda: members.change_photo(member, data["photo"], reason=data["reason"], actor=request.user, request=request), "Photo changed.", back=back)
     if action == "photo_remove":
@@ -385,9 +422,6 @@ def member_action(request, pk: int):
         )
     parent = members.find_by_code(data["parent_code"])
     if parent is None:
-        from django.contrib import messages
-        from django.shortcuts import redirect
-
         messages.error(request, "No member has that ID.")
         return redirect(back)
     return run(request, lambda: network.move_subtree(member, parent, data["side"], actor=request.user, reason=data["reason"], request=request), "Placement corrected.", back=back)

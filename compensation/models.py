@@ -184,7 +184,8 @@ class PlanVersion(TimeStampedModel):
 
     @property
     def is_editable(self) -> bool:
-        return self.status in EDITABLE_STATUSES
+        """Draft and testing versions only, unless the site is unlocked for testing and demonstration."""
+        return self.status in EDITABLE_STATUSES or settings.COMPENSATION_UNLOCKED_FOR_TESTING
 
 
 class ReferralRule(models.Model):

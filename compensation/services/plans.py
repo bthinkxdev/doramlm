@@ -9,7 +9,6 @@ from django.utils import timezone
 
 from audit import services as audit
 from compensation.models import (
-    EDITABLE_STATUSES,
     CompensationPlan,
     PlanStatus,
     PlanVersion,
@@ -81,7 +80,7 @@ def new_version(source: PlanVersion, *, actor, request=None) -> PlanVersion:
 
 def _locked_editable(version: PlanVersion) -> PlanVersion:
     locked = PlanVersion.objects.select_for_update().get(pk=version.pk)
-    if locked.status not in EDITABLE_STATUSES:
+    if not locked.is_editable:
         raise BusinessError(
             "Only draft or testing versions can be changed. Create a new version instead.", code="not_editable"
         )

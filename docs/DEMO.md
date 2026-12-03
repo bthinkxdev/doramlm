@@ -97,6 +97,20 @@ checked against a backup copy record by record. It also:
 - never sends anything out: no courier booking, no advertising event, no email, and it only handles
   its own background events.
 
+### A tidy network for a presentation
+
+```powershell
+python manage.py seed_demo --into-existing --presentation --members 15 --days 45 --password "choose-a-member-password"
+```
+
+Instead of random people it creates the administrator (the root member) and **Member 1, Member 2 and so on**
+(`member1`, `member2`, ... all with the password you choose). They fill a full binary tree level by level,
+left first, and each is referred by the member above them, so referral levels and the tree agree. Everyone
+buys the starter kit the day they join, so everyone is activated and pairs, joining bonuses and repurchase
+income all appear. There are no identity checks, bank accounts, withdrawals or support tickets. 15 members
+give exactly the first four levels (1 + 2 + 4 + 8). It needs a database with no members and no active
+compensation plan.
+
 It refuses to run if the database already has members (so it cannot run twice) or if a plan is already
 in force. **Back the database up first.** Members sign in with the password you chose (at least 10
 characters; a weak one is refused before anything is written).

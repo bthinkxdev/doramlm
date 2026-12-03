@@ -7,7 +7,7 @@ import importlib
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -615,6 +615,32 @@ class PlanSettingsTests(TestCase):
         with self.assertRaises(BusinessError):
             plans.update_settings(version, {"pair_rate_paise": 20_000}, actor=self.admin)
 
+    def test_a_site_unlocked_for_testing_lets_an_active_plan_be_edited_in_place(self):
+        version = f.active_plan(self.admin, **INCOME)
+        with override_settings(COMPENSATION_UNLOCKED_FOR_TESTING=True):
+            edited = plans.update_settings(version, {"pair_rate_paise": 20_000, "pair_weekly_cap": 80}, actor=self.admin)
+            self.assertEqual((edited.pair_rate_paise, edited.pair_weekly_cap, edited.status), (20_000, 80, "active"))
+            self.assertTrue(edited.is_editable)
+        with self.assertRaises(BusinessError):
+            plans.update_settings(edited, {"pair_rate_paise": 30_000}, actor=self.admin)
+
+    def test_production_refuses_to_start_unlocked(self):
+        import os
+        import subprocess
+        import sys
+
+        env = {
+            **os.environ,
+            "DJANGO_SETTINGS_MODULE": "config.settings.prod",
+            "DATABASE_URL": "postgres://u:p@127.0.0.1:5432/x",
+            "COMPENSATION_UNLOCKED_FOR_TESTING": "True",
+        }
+        done = subprocess.run(
+            [sys.executable, "-c", "import django; django.setup()"], env=env, capture_output=True, text=True
+        )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("COMPENSATION_UNLOCKED_FOR_TESTING must be off in production", done.stderr)
+
     def test_the_income_plan_command_creates_a_draft_with_the_agreed_numbers(self):
         from django.core.management import call_command
 
@@ -721,6 +747,29 @@ class MemberPagesTests(TestCase):
         response = self.client.post(reverse("dashboard:compensation-process"), {"job": "pairs"}, follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(PairSettlement.objects.filter(member=self.root).count(), 1)
+
+    def test_every_compensation_table_is_in_the_django_admin_and_money_is_read_only(self):
+        from django.contrib import admin
+
+        self.client.force_login(self.admin)
+        models = [model for model in admin.site._registry if model._meta.app_label == "compensation"]
+        self.assertGreaterEqual(len(models), 20)
+        for model in models:
+            with self.subTest(model=model.__name__):
+                self.assertEqual(self.client.get(f"/admin/compensation/{model._meta.model_name}/").status_code, 200)
+        activated = PlanVersion.objects.get(status="active")
+        page = self.client.get(f"/admin/compensation/planversion/{activated.pk}/change/")
+        self.assertNotContains(page, 'name="_save"')  # an active plan is never edited in place
+        f.paid_order(f.register(self.sponsor), self.item)
+        commission = Commission.objects.filter(kind=CommissionKind.JOINING).first()
+        self.assertNotContains(self.client.get(f"/admin/compensation/commission/{commission.pk}/change/"), 'name="_save"')
+
+    def test_the_admin_member_page_has_an_edit_button_that_leads_to_the_edit_form(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("dashboard:member-detail", args=[self.sponsor.pk]))
+        self.assertContains(page, f'href="/dashboard/members/{self.sponsor.pk}/#actions"')
+        self.assertContains(page, 'id="actions"')
+        self.assertContains(page, "Edit profile")
 
     def test_the_settings_page_has_the_activation_minimum(self):
         self.client.force_login(self.admin)

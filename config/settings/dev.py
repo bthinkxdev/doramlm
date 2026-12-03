@@ -7,6 +7,10 @@ DEBUG = True
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 
+# The development server is for showing the system working on test data, so plans and the
+# compensation tables are not locked here. Set COMPENSATION_UNLOCKED_FOR_TESTING=False to test the locks.
+COMPENSATION_UNLOCKED_FOR_TESTING = env.bool("COMPENSATION_UNLOCKED_FOR_TESTING", default=True)
+
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 
 if env.bool("USE_LOCAL_SERVICES", default=True):

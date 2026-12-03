@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 from dataclasses import dataclass
 
@@ -13,6 +14,7 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from audit import services as audit
@@ -31,6 +33,7 @@ from tokens import services as tokens
 User = get_user_model()
 EMAIL_VERIFY_SALT = "members.verify-email"
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+_IDENTIFIER = re.compile(r"^[A-Z0-9]{4,16}$")
 
 
 @dataclass(frozen=True)
@@ -48,15 +51,22 @@ class Registration:
 
 
 def next_member_id() -> str:
-    """Prefix from Settings plus a number that is never reused, so a prefix change cannot collide."""
+    """
+    Prefix from Settings plus a number that is never reused, so a prefix change cannot collide.
+
+    A number an administrator already gave to someone by hand (``change_identifiers``) is skipped.
+    """
     prefix = get_site_settings().member_id_prefix
-    return f"{prefix}{next_sequence_value('members_member_id_seq'):07d}"
+    while True:
+        candidate = f"{prefix}{next_sequence_value('members_member_id_seq'):07d}"
+        if not Member.objects.filter(member_id=candidate).exists():
+            return candidate
 
 
 def _new_referral_code() -> str:
     for _ in range(10):
         code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(8))
-        if not Member.objects.filter(referral_code=code).exists():
+        if not Member.objects.filter(Q(referral_code=code) | Q(member_id=code)).exists():
             return code
     raise BusinessError("Could not generate a referral code. Please try again.")
 
@@ -369,6 +379,81 @@ def update_profile(member: Member, *, full_name: str, email: str, mobile: str, u
         entity=locked,
         before={key: before[key] for key in changed},
         after={**{key: after[key] for key in changed}, **({"email_verified": False} if "email" in changed else {}), **({"mobile_verified": False} if "mobile" in changed else {})},
+        reason=reason.strip(),
+        request=request,
+    )
+    return locked
+
+
+def _require_unlocked(what: str) -> None:
+    if not settings.COMPENSATION_UNLOCKED_FOR_TESTING:
+        raise BusinessError(f"{what} can be changed only on a development or demonstration site.", code="locked")
+
+
+@transaction.atomic
+def change_identifiers(member: Member, *, member_id: str, referral_code: str, reason: str, actor, request=None) -> Member:
+    """
+    Development and demonstration sites only: give a member a different member ID or referral code.
+
+    A reason is required. Each change is written to the member's status history and to the hash-chained
+    audit log in the same transaction. Both values must be 4 to 16 letters or digits and must not be used
+    by anyone else, as a member ID or as a referral code, because a code is looked up as either.
+    Income already paid keeps the old ID in its description; nothing else refers to it by value.
+    """
+    _require_unlocked("A member ID or referral code")
+    if not (reason or "").strip():
+        raise BusinessError("A reason is required.", code="reason_required")
+    locked = Member.objects.select_for_update().get(pk=member.pk)
+    wanted = {"member_id": (member_id or "").strip().upper(), "referral_code": (referral_code or "").strip().upper()}
+    changed = {field: value for field, value in wanted.items() if value != getattr(locked, field)}
+    errors: dict[str, str] = {}
+    for field, value in changed.items():
+        if not _IDENTIFIER.match(value):
+            errors[field] = "Use 4 to 16 letters and numbers only."
+        elif Member.objects.exclude(pk=locked.pk).filter(Q(member_id=value) | Q(referral_code=value)).exists():
+            errors[field] = "Another member already uses this value as a member ID or referral code."
+    if errors:
+        raise RegistrationError(errors)
+    if not changed:
+        raise BusinessError("Nothing was changed.", code="no_change")
+    before = {field: getattr(locked, field) for field in changed}
+    for field, value in changed.items():
+        setattr(locked, field, value)
+    try:
+        locked.save(update_fields=[*changed, "updated_at"])
+    except IntegrityError as exc:
+        raise BusinessError("That value was just taken by someone else.", code="duplicate_identity") from exc
+    for field, value in changed.items():
+        _history(locked, field, before[field], value, reason.strip(), actor)
+    audit.record(action="member.identifiers_changed", actor=actor, entity=locked, before=before, after=changed, reason=reason.strip(), request=request)
+    return locked
+
+
+@transaction.atomic
+def change_sponsor(member: Member, new_sponsor: Member, *, reason: str, actor, request=None) -> Member:
+    """
+    Development and demonstration sites only: change who referred a member.
+
+    Everyone the member referred moves with them, so referral levels follow at once. The binary placement
+    does not change. Income already paid stays where it was paid and is never taken back; the joining
+    bonus is paid once per member, so a member who has already triggered it does not trigger it again.
+    From now on, income is worked out from the new sponsor line.
+    """
+    _require_unlocked("A member's sponsor")
+    if not (reason or "").strip():
+        raise BusinessError("A reason is required.", code="reason_required")
+    if new_sponsor.status != MemberStatus.ACTIVE:
+        raise BusinessError("The new sponsor's account is not active.", code="invalid_sponsor")
+    locked = Member.objects.select_for_update().get(pk=member.pk)
+    result = network.move_sponsor_branch(locked, new_sponsor)
+    old_sponsor = Member.objects.get(pk=result["old_sponsor_id"])
+    _history(locked, "sponsor", old_sponsor.member_id, new_sponsor.member_id, reason.strip(), actor)
+    audit.record(
+        action="member.sponsor_changed",
+        actor=actor,
+        entity=locked,
+        before={"referred_by": old_sponsor.member_id, "path": result["old_path"]},
+        after={"referred_by": new_sponsor.member_id, "path": result["new_path"], "moved": result["moved"]},
         reason=reason.strip(),
         request=request,
     )

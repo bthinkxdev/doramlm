@@ -88,5 +88,30 @@ def make_people(count: int, seed: int) -> list[Person]:
     return people
 
 
+def numbered_people(count: int, seed: int) -> list[Person]:
+    """The administrator, then "Member 1", "Member 2" and so on, for a presentation."""
+    rng = random.Random(seed)
+    people = []
+    for number in range(count):
+        city, post_office, pincode = rng.choice(PLACES)
+        people.append(
+            Person(
+                index=number,
+                full_name="Admin" if number == 0 else f"Member {number}",
+                female=rng.random() < 0.5,
+                mature=rng.random() < 0.35,
+                username="admin" if number == 0 else f"member{number}",
+                email="admin@example.com" if number == 0 else f"member{number}@example.com",
+                mobile=f"98000000{number:02d}",
+                city=city,
+                post_office=post_office,
+                pincode=pincode,
+                line1=f"{rng.randrange(1, 99)}/{rng.randrange(1, 400)} {rng.choice(STREETS)}",
+                seed=seed * 1000 + number,
+            )
+        )
+    return people
+
+
 BANKS = [("Federal Bank", "FDRL0001"), ("State Bank of India", "SBIN0070"), ("HDFC Bank", "HDFC0000"), ("ICICI Bank", "ICIC0000"),
          ("South Indian Bank", "SIBL0000"), ("Canara Bank", "CNRB0000")]

@@ -58,6 +58,38 @@ def create_sponsor_link(member, sponsor) -> SponsorNode:
 
 
 @transaction.atomic
+def move_sponsor_branch(member, new_sponsor) -> dict:
+    """
+    Make ``new_sponsor`` the sponsor of ``member``, carrying everyone that member referred along.
+
+    Only the sponsor tree changes; the binary placement is untouched. The caller records who did it
+    and why. Returns what changed, for the audit entry.
+    """
+    node = SponsorNode.objects.select_for_update().get(member=member)  # no select_related: PostgreSQL refuses FOR UPDATE on a nullable join
+    if node.sponsor_id is None:
+        raise BusinessError("The first member has no sponsor.", code="root_immovable")
+    if new_sponsor.pk == member.pk:
+        raise BusinessError("A member cannot sponsor themselves.", code="self_referral")
+    if node.sponsor_id == new_sponsor.pk:
+        raise BusinessError("Nothing was changed.", code="no_change")
+    target = SponsorNode.objects.select_for_update().filter(member=new_sponsor).first()
+    if target is None:
+        raise BusinessError("The sponsor is not part of the network.", code="invalid_sponsor")
+    if target.path.startswith(node.path):
+        raise BusinessError("A member cannot be referred by someone in their own team.", code="cycle")
+
+    branch_ids = list(SponsorNode.objects.filter(path__startswith=node.path).select_for_update().values_list("member_id", flat=True))
+    old_sponsor_id, old_path = node.sponsor_id, node.path
+    new_path = f"{target.path}{member.pk}/"
+    delta = target.depth + 1 - node.depth
+    SponsorNode.objects.filter(pk=node.pk).update(sponsor=new_sponsor, path=new_path, depth=target.depth + 1)
+    SponsorNode.objects.filter(member_id__in=branch_ids).exclude(pk=node.pk).update(
+        path=Concat(Value(new_path), Substr("path", len(old_path) + 1)), depth=F("depth") + delta
+    )
+    return {"old_sponsor_id": old_sponsor_id, "old_path": old_path, "new_path": new_path, "moved": len(branch_ids)}
+
+
+@transaction.atomic
 def place_member(member, parent_member, side: str, *, mode: str = "manual", actor=None, reason: str = "") -> BinaryPosition:
     """
     Put ``member`` into one exact position.

@@ -33,6 +33,12 @@ class Command(BaseCommand):
         parser.add_argument("--seed", type=int, default=7, help="The same seed gives the same people.")
         parser.add_argument("--password", default="", help="Password for every demo account (random if omitted).")
         parser.add_argument(
+            "--presentation",
+            action="store_true",
+            help="A tidy network for showing the system: the administrator plus Member 1, Member 2 and so on in a full "
+            "binary tree, everyone activated by a purchase, and no identity checks, banks or withdrawals.",
+        )
+        parser.add_argument(
             "--into-existing",
             action="store_true",
             help="Add the invented network to the CURRENT database, keeping everything already in it. "
@@ -72,7 +78,7 @@ class Command(BaseCommand):
         self.stdout.write(f"Replaying {days} days with {members} invented members into {target}...")
         report = Simulation(
             member_count=members, days=days, seed=options["seed"], password=password, log=self.stdout.write,
-            existing=existing,
+            existing=existing, presentation=options["presentation"],
         ).run()
 
         self.stdout.write(self.style.SUCCESS("Done."))

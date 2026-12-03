@@ -169,5 +169,5 @@ def page(request: HttpRequest, *, title: str, section: str, blocks: list, stats=
     )
 
 
-def link(label: str, name: str, *args, query: str = "") -> dict:
-    return {"label": label, "url": reverse(name, args=args) + (f"?{query}" if query else "")}
+def link(label: str, name: str, *args, query: str = "", fragment: str = "") -> dict:
+    return {"label": label, "url": reverse(name, args=args) + (f"?{query}" if query else "") + (f"#{fragment}" if fragment else "")}

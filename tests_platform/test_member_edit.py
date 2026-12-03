@@ -3,21 +3,25 @@
 from __future__ import annotations
 
 import io
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
 from audit import services as audit
 from audit.models import AuditLog
+from compensation.models import Commission
+from core.services import get_site_settings
 from dashboard.permissions import ROLE_PERMISSIONS
 from members import services
-from members.models import Member
+from members.models import Member, MemberStatusHistory
+from network import selectors as network_selectors
 from tests_platform import factories as f
 
 User = get_user_model()
@@ -117,7 +121,7 @@ class ProfileEditTests(Base):
 
     def test_the_member_id_referral_code_and_place_cannot_be_changed_here(self):
         before = (self.member.member_id, self.member.referral_code, self.member.position.path, self.member.sponsor_node.sponsor_id)
-        self.edit(member_id="DL9999999", referral_code="HACKED", parent_code=self.root.referral_code, side="R")
+        self.edit(member_id="DL9999999", referral_code="HACKED", parent_code=self.root.referral_code, side="R", sponsor_code=self.root.member_id)
         self.member.refresh_from_db()
         after = (self.member.member_id, self.member.referral_code, self.member.position.path, self.member.sponsor_node.sponsor_id)
         self.assertEqual(before, after)
@@ -223,3 +227,147 @@ class HistoryAndAuditScreenTests(Base):
         response = self.client.get(reverse("dashboard:audit-log"), {"export": "csv", "action": "member."})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(AuditLog.objects.filter(action="report.audit_exported", reason__contains="action=member.").exists())
+
+
+@override_settings(COMPENSATION_UNLOCKED_FOR_TESTING=True)
+class IdentifierTests(Base):
+    def change(self, **overrides):
+        data = {"action": "identifiers", "member_id": self.member.member_id, "referral_code": self.member.referral_code,
+                "reason": "Demo needs a readable ID", **overrides}
+        return self.client.post(self.url, data)
+
+    def test_the_id_and_code_change_and_every_trace_is_kept(self):
+        old_id, old_code = self.member.member_id, self.member.referral_code
+        self.assertEqual(self.change(member_id="demo0001", referral_code="demo1x").status_code, 302)
+        self.member.refresh_from_db()
+        self.assertEqual((self.member.member_id, self.member.referral_code), ("DEMO0001", "DEMO1X"))
+        entry = AuditLog.objects.get(action="member.identifiers_changed")
+        self.assertEqual(
+            (entry.actor_label, entry.entity_id, entry.reason, entry.before, entry.after),
+            (self.root.user.username, str(self.member.pk), "Demo needs a readable ID",
+             {"member_id": old_id, "referral_code": old_code}, {"member_id": "DEMO0001", "referral_code": "DEMO1X"}),
+        )
+        history = {h.field: (h.from_value, h.to_value, h.reason) for h in MemberStatusHistory.objects.filter(member=self.member, field__in=["member_id", "referral_code"])}
+        self.assertEqual(history["member_id"], (old_id, "DEMO0001", "Demo needs a readable ID"))
+        self.assertEqual(history["referral_code"][0], old_code)
+        self.assertEqual(audit.verify_chain()["problems"], [])
+        self.assertEqual(services.find_by_code("demo0001"), self.member)
+        self.assertIsNone(services.find_by_code(old_code))
+
+    def test_only_what_changed_is_recorded(self):
+        self.change(member_id="DEMO0002")
+        entry = AuditLog.objects.get(action="member.identifiers_changed")
+        self.assertEqual((list(entry.before), list(entry.after)), (["member_id"], ["member_id"]))
+
+    def test_a_reason_a_real_change_and_a_valid_value_are_required(self):
+        before = (self.member.member_id, self.member.referral_code)
+        for overrides in ({"reason": " ", "member_id": "DEMO0003"}, {}, {"member_id": "ab"}, {"referral_code": "has space"}, {"member_id": "WAY-TOO-LONG-ID-12345"}):
+            self.change(**overrides)
+        self.member.refresh_from_db()
+        self.assertEqual((self.member.member_id, self.member.referral_code), before)
+        self.assertFalse(AuditLog.objects.filter(action="member.identifiers_changed").exists())
+
+    def test_a_value_another_member_uses_is_refused_whether_it_is_an_id_or_a_code(self):
+        other = f.register(self.root, activated=True)
+        for overrides in ({"member_id": other.member_id}, {"member_id": other.referral_code},
+                          {"referral_code": other.referral_code}, {"referral_code": other.member_id}):
+            self.change(**overrides)
+        self.member.refresh_from_db()
+        self.assertNotIn(self.member.member_id, (other.member_id, other.referral_code))
+        self.assertNotIn(self.member.referral_code, (other.member_id, other.referral_code))
+        self.assertFalse(AuditLog.objects.filter(action="member.identifiers_changed").exists())
+
+    def test_a_number_given_by_hand_is_skipped_when_new_ids_are_issued(self):
+        prefix = get_site_settings().member_id_prefix
+        Member.objects.filter(pk=self.member.pk).update(member_id=f"{prefix}0000777")
+        with patch("members.services.next_sequence_value", side_effect=[777, 778]):
+            self.assertEqual(services.next_member_id(), f"{prefix}0000778")
+
+    def test_it_is_refused_on_a_site_where_the_plan_is_locked(self):
+        before = self.member.member_id
+        with override_settings(COMPENSATION_UNLOCKED_FOR_TESTING=False):
+            self.change(member_id="DEMO0004")
+            self.assertNotIn("Change member ID and referral code", self.client.get(self.back).content.decode())
+            with self.assertRaisesMessage(services.BusinessError, "development or demonstration site"):
+                services.change_identifiers(self.member, member_id="DEMO0004", referral_code=self.member.referral_code, reason="x", actor=self.root.user)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.member_id, before)
+
+    def test_the_form_is_offered_only_to_those_who_may_use_it_and_a_support_agent_is_refused(self):
+        self.assertIn("Change member ID and referral code", self.client.get(self.back).content.decode())
+        self.client.force_login(staff_in("SupportAgent"))
+        self.assertNotIn("Change member ID and referral code", self.client.get(self.back).content.decode())
+        self.assertEqual(self.change(member_id="DEMO0005").status_code, 403)
+        self.member.refresh_from_db()
+        self.assertNotEqual(self.member.member_id, "DEMO0005")
+
+
+@override_settings(COMPENSATION_UNLOCKED_FOR_TESTING=True)
+class SponsorChangeTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.b = f.register(self.member, activated=True)  # root > member > b > c
+        self.c = f.register(self.b, activated=True)
+        self.d = f.register(self.root, activated=True)  # root > d
+
+    def change(self, who, to, reason="Joined through a different person"):
+        return self.client.post(reverse("dashboard:member-action", args=[who.pk]), {"action": "sponsor", "sponsor_code": to.member_id, "reason": reason})
+
+    def node(self, member):
+        member.sponsor_node.refresh_from_db()
+        return member.sponsor_node
+
+    def test_the_member_and_their_whole_team_move_and_the_binary_tree_stays(self):
+        placement = {m.pk: (m.position.path, m.position.parent_id) for m in (self.b, self.c)}
+        self.assertEqual(self.change(self.b, self.d).status_code, 302)
+        b, c, d = self.node(self.b), self.node(self.c), self.node(self.d)
+        self.assertEqual((b.sponsor_id, b.path, b.depth), (self.d.pk, f"{d.path}{self.b.pk}/", d.depth + 1))
+        self.assertEqual((c.sponsor_id, c.path, c.depth), (self.b.pk, f"{b.path}{self.c.pk}/", b.depth + 1))
+        self.assertEqual([n.member_id for n in network_selectors.sponsor_team(self.d, level=2)], [self.c.pk])
+        self.assertEqual(list(network_selectors.sponsor_team(self.member)), [])
+        for m in (self.b, self.c):
+            m.position.refresh_from_db()
+            self.assertEqual((m.position.path, m.position.parent_id), placement[m.pk])
+
+    def test_who_what_and_why_are_logged_and_shown_on_the_member_page(self):
+        self.change(self.b, self.d)
+        entry = AuditLog.objects.get(action="member.sponsor_changed")
+        self.assertEqual(
+            (entry.actor_label, entry.entity_id, entry.reason, entry.before["referred_by"], entry.after["referred_by"], entry.after["moved"]),
+            (self.root.user.username, str(self.b.pk), "Joined through a different person", self.member.member_id, self.d.member_id, 2),
+        )
+        history = MemberStatusHistory.objects.get(member=self.b, field="sponsor")
+        self.assertEqual((history.from_value, history.to_value, history.changed_by), (self.member.member_id, self.d.member_id, self.root.user))
+        self.assertEqual(audit.verify_chain()["problems"], [])
+        self.assertIn("member.sponsor_changed", self.client.get(reverse("dashboard:member-detail", args=[self.b.pk])).content.decode())
+
+    def test_a_cycle_oneself_the_same_sponsor_and_the_first_member_are_refused(self):
+        for who, to in ((self.member, self.c), (self.b, self.b), (self.b, self.member), (self.root, self.d)):
+            self.change(who, to)
+        self.assertEqual([self.node(m).sponsor_id for m in (self.member, self.b, self.root)], [self.root.pk, self.member.pk, None])
+        self.assertFalse(AuditLog.objects.filter(action="member.sponsor_changed").exists())
+
+    def test_a_reason_a_known_active_sponsor_and_the_unlock_are_required(self):
+        self.change(self.b, self.d, reason=" ")
+        self.change(self.b, SimpleNamespace(member_id="NOSUCHID"))
+        Member.objects.filter(pk=self.d.pk).update(status="suspended")
+        self.change(self.b, self.d)
+        Member.objects.filter(pk=self.d.pk).update(status="active")
+        with override_settings(COMPENSATION_UNLOCKED_FOR_TESTING=False):
+            self.change(self.b, self.d)
+            self.assertNotIn("Change who referred this member", self.client.get(reverse("dashboard:member-detail", args=[self.b.pk])).content.decode())
+        self.assertEqual(self.node(self.b).sponsor_id, self.member.pk)
+        self.assertFalse(AuditLog.objects.filter(action="member.sponsor_changed").exists())
+
+    def test_income_already_paid_is_left_exactly_as_it_was(self):
+        before = list(Commission.objects.order_by("pk").values_list("pk", "beneficiary_id", "amount_paise", "status"))
+        self.change(self.b, self.d)
+        self.assertEqual(list(Commission.objects.order_by("pk").values_list("pk", "beneficiary_id", "amount_paise", "status")), before)
+
+    def test_only_those_with_network_permission_may_do_it(self):
+        self.client.force_login(staff_in("SupportAgent"))
+        self.assertEqual(self.change(self.b, self.d).status_code, 403)
+        self.assertEqual(self.node(self.b).sponsor_id, self.member.pk)
+        self.client.force_login(staff_in("NetworkAdmin"))
+        self.assertEqual(self.change(self.b, self.d).status_code, 302)
+        self.assertEqual(self.node(self.b).sponsor_id, self.d.pk)

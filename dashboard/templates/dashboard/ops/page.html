@@ -36,7 +36,7 @@
 {% endif %}
 
 {% for block in blocks %}
-<section class="card mb-3">
+<section class="card mb-3"{% if block.title %} id="{{ block.title|slugify }}"{% endif %}>
   {% if block.title %}<div class="card-header"><h2 class="h5 mb-0">{{ block.title }}</h2></div>{% endif %}
   <div class="card-body">
     {% if block.note %}<p class="text-muted">{{ block.note }}</p>{% endif %}
