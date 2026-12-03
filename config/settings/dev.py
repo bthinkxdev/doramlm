@@ -5,7 +5,7 @@ from .base import env
 
 DEBUG = True
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]","doramlm.bthinkx.com"]
 
 # The development server is for showing the system working on test data, so plans and the
 # compensation tables are not locked here. Set COMPENSATION_UNLOCKED_FOR_TESTING=False to test the locks.
