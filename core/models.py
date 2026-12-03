@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.core.validators import RegexValidator
+from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
 
@@ -278,6 +278,29 @@ class SiteSettings(TimeStampedModel):
         help_text=(
             "Customers can request a return within this many days of delivery. "
             "Set 0 to turn customer returns off."
+        ),
+    )
+
+    member_activation_min_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=1000,
+        validators=[MinValueValidator(0)],
+        verbose_name="Minimum purchase to activate a member (₹)",
+        help_text=(
+            "A new member is activated by their first paid order worth at least this much, after discounts "
+            "and without delivery charges. Set 0 to activate members by hand only."
+        ),
+    )
+    repurchase_min_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        validators=[MinValueValidator(0)],
+        verbose_name="Minimum purchase for repurchase commission (₹)",
+        help_text=(
+            "A member's second and later orders earn their upline commission only when they are worth at least "
+            "this much, after discounts and without delivery charges. 0 means no minimum."
         ),
     )
 

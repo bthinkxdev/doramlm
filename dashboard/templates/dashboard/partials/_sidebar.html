@@ -40,7 +40,7 @@
     <li>
       <details class="nav-group" {% if nav_section in store_sections %}open{% endif %}>
         <summary class="nav-link">
-          <i class="ti ti-building-store"></i><span class="nav-text">Online store</span>{% if pending_returns_count %}<span class="badge bg-warning-subtle text-warning ms-auto nav-text">{{ pending_returns_count }}</span>{% endif %}<i class="ti ti-chevron-down nav-group__arrow nav-text"></i>
+          <i class="ti ti-building-store"></i><span class="nav-text">Online store</span><i class="ti ti-chevron-down nav-group__arrow nav-text"></i>
         </summary>
         <ul class="nav flex-column nav-group__items">
           {% if "reports_view" in admin_perms %}
@@ -49,7 +49,6 @@
           <li><a class="nav-link" href="{% url 'cms:homepage' %}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i><span class="nav-text">Visit store</span></a></li>
           {% if "orders_manage" in admin_perms %}
           <li><a class="nav-link {% if nav_section == 'orders' %}active{% endif %}" href="{% url 'dashboard:order-list' %}"><i class="ti ti-shopping-cart"></i><span class="nav-text">Orders</span></a></li>
-          <li><a class="nav-link {% if nav_section == 'returns' %}active{% endif %}" href="{% url 'dashboard:return-list' %}"><i class="ti ti-arrow-back-up"></i><span class="nav-text">Returns</span>{% if pending_returns_count %}<span class="badge bg-warning-subtle text-warning ms-auto nav-text">{{ pending_returns_count }}</span>{% endif %}</a></li>
           {% endif %}
           {% if "payments_view" in admin_perms %}
           <li><a class="nav-link {% if nav_section == 'payments' %}active{% endif %}" href="{% url 'dashboard:payment-list' %}"><i class="ti ti-cash"></i><span class="nav-text">Payments</span></a></li>

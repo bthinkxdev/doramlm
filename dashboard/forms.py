@@ -557,7 +557,8 @@ class SiteSettingsForm(forms.ModelForm):
         "order_notification_email",
         "tax_rate_percent",
         "cod_delivery_charge",
-        "return_window_days",
+        "member_activation_min_amount",
+        "repurchase_min_amount",
         "default_currency",
         "meta_pixel_id",
         "meta_capi_access_token",
@@ -593,8 +594,9 @@ class SiteSettingsForm(forms.ModelForm):
             "order_notification_email",
             "tax_rate_percent",
             "cod_delivery_charge",
-            "return_window_days",
-                    "meta_pixel_id",
+            "member_activation_min_amount",
+            "repurchase_min_amount",
+            "meta_pixel_id",
             "meta_capi_access_token",
         ]
         labels = {
@@ -651,17 +653,26 @@ class SiteSettingsForm(forms.ModelForm):
     def clean_whatsapp_number(self):
         return self._clean_phone(self.cleaned_data.get("whatsapp_number"))
 
-    def clean_return_window_days(self):
-        days = self.cleaned_data.get("return_window_days")
-        if days is None:  # left blank: keep what is saved
-            return self.instance.return_window_days
-        if days > 365:
-            raise forms.ValidationError("The return window cannot be longer than 365 days.")
-        return days
+    def clean_member_activation_min_amount(self):
+        amount = self.cleaned_data.get("member_activation_min_amount")
+        if amount is None:  # left blank: keep what is saved
+            return self.instance.member_activation_min_amount
+        if amount > 1_000_000:
+            raise forms.ValidationError("The minimum purchase cannot be above ₹10,00,000.")
+        return amount
+
+    def clean_repurchase_min_amount(self):
+        amount = self.cleaned_data.get("repurchase_min_amount")
+        if amount is None:  # left blank: keep what is saved
+            return self.instance.repurchase_min_amount
+        if amount > 1_000_000:
+            raise forms.ValidationError("The minimum purchase cannot be above ₹10,00,000.")
+        return amount
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["return_window_days"].required = False
+        self.fields["member_activation_min_amount"].required = False
+        self.fields["repurchase_min_amount"].required = False
         self.fields["member_id_prefix"].required = False
         if self.instance.meta_capi_access_token:
             self.fields["meta_capi_access_token"].help_text = (

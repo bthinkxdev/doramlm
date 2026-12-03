@@ -54,7 +54,7 @@ are rupee strings. Amounts you send are rupees with at most two decimals.
 | `GET binary/tree/` | `member` (yourself or someone below you), `depth` 1 to 7 (at most 127 members); the reply also gives `height`, the real number of levels below that member |
 | `GET binary/descendants/` | Paged placement team. Filters `row`, `side=L|R` |
 | `GET qualifications/rows/` | Progress and rewards under the active plan |
-| `GET compensation/commissions/` | Filter `kind=referral|binary|row` |
+| `GET compensation/commissions/` | Filter `kind=referral|binary|row|joining|pair` |
 | `GET wallets/cash/` | Available, pending, reserved, recoverable and totals |
 | `GET wallets/cash/statement/` | Ledger lines with running balance |
 | `GET wallets/tokens/`, `GET wallets/tokens/statement/` | Token balance and history |

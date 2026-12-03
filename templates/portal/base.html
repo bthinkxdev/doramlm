@@ -31,6 +31,7 @@
       <a href="{% url 'portal:network' %}" {% if section == 'network' %}aria-current="page"{% endif %}>My network</a>
       <a href="{% url 'portal:referrals' %}" {% if section == 'referrals' %}aria-current="page"{% endif %}>My referrals</a>
       <a href="{% url 'portal:tree' %}" {% if section == 'tree' %}aria-current="page"{% endif %}>Binary tree</a>
+      <a href="{% url 'portal:pairs' %}" {% if section == 'pairs' %}aria-current="page"{% endif %}>Pair income</a>
       <a href="{% url 'portal:rows' %}" {% if section == 'rows' %}aria-current="page"{% endif %}>Row progress</a>
       <a href="{% url 'portal:earnings' %}" {% if section == 'earnings' %}aria-current="page"{% endif %}>Earnings</a>
       <a href="{% url 'portal:wallet' %}" {% if section == 'wallet' %}aria-current="page"{% endif %}>Wallets</a>
@@ -51,7 +52,7 @@
 
   <nav class="bottom-nav" aria-label="Quick navigation">
     <a href="{% url 'portal:home' %}" {% if section == 'home' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Home</a>
-    <a href="{% url 'portal:tree' %}" {% if section == 'tree' or section == 'network' or section == 'referrals' or section == 'rows' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M11 7l-5 10M13 7l5 10"/></svg>Network</a>
+    <a href="{% url 'portal:tree' %}" {% if section == 'tree' or section == 'network' or section == 'referrals' or section == 'rows' or section == 'pairs' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M11 7l-5 10M13 7l5 10"/></svg>Network</a>
     <a href="{% url 'portal:wallet' %}" {% if section == 'wallet' or section == 'payouts' or section == 'earnings' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 0l13-3v3M16 13.5h2"/></svg>Wallet</a>
     <a href="{% url 'cms:homepage' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zm4 0V6a3 3 0 016 0v2"/></svg>Store</a>
     <a href="{% url 'portal:profile' %}" {% if section == 'account' or section == 'support' %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>Account</a>

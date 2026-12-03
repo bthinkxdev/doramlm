@@ -1,32 +1,72 @@
-"""Turn paid and refunded orders into volume, commissions and their reversals."""
+"""Turn paid orders into activation, volume and commissions. Income is final: nothing is taken back."""
 
 from __future__ import annotations
 
 from django.db import transaction
-from django.db.models import Sum
-from django.db.models.functions import Coalesce
+from django.db.models import Q
 
 from compensation.models import (
-    Commission,
-    CommissionKind,
+    AttributionKind,
     CommissionRun,
     OrderAttribution,
     OrderLineCompensation,
     PersonalVolumeEntry,
+    PurchaseActivation,
 )
-from compensation.selectors import active_version, personal_volume
-from compensation.services import binary, referral
-from compensation.services.earnings import reverse_to
-from core.money import prorate, to_paise
+from compensation.selectors import active_version, paid_orders, personal_volume
+from compensation.services import binary, joining, pairs, referral
+from core.money import format_inr, to_paise
+from core.services import get_site_settings
 from events.services import publish
 from members import services as members
-from orders.models import Order, OrderStatus
+from members.models import Member, MemberStatus
+from orders.models import Order
+
+PURCHASE = "purchase"
+POINTS = "points"
 
 
 def _lines(order: Order):
     return list(
         OrderLineCompensation.objects.filter(order_item__order=order).select_related("order_item__product")
     )
+
+
+def is_repurchase(order: Order, member: Member) -> bool:
+    """
+    True from the member's second purchase onwards.
+
+    It is the order of purchases that counts, not activation: a first order below the activation
+    minimum is still a first purchase, and the order after it is a repurchase. Orders since
+    cancelled or fully refunded do not count as an earlier purchase.
+    """
+    if order.paid_at is None:
+        return False
+    earlier = Q(paid_at__lt=order.paid_at) | Q(paid_at=order.paid_at, pk__lt=order.pk)
+    return paid_orders(member).exclude(pk=order.pk).filter(earlier).exists()
+
+
+def _activate_on_purchase(order: Order, member: Member, lines, version) -> str | None:
+    """
+    Activate a member whose own order reaches the shop's minimum purchase (or the plan's points).
+
+    The amount is merchandise after discounts, without delivery. Returns ``PURCHASE`` or ``POINTS``
+    when this order activated them, otherwise ``None``.
+    """
+    locked = Member.objects.select_for_update().get(pk=member.pk)
+    if locked.activated_at is not None or locked.status != MemberStatus.ACTIVE:
+        return None
+    net = sum(line.net_paise for line in lines)
+    minimum = to_paise(get_site_settings().member_activation_min_amount)
+    if minimum and net >= minimum:
+        outcome, reason = PURCHASE, f"Order {order.order_number} of {format_inr(net)} reached the minimum purchase"
+    elif version and version.activation_min_pv and personal_volume(locked) >= version.activation_min_pv:
+        outcome, reason = POINTS, f"Reached {version.activation_min_pv} personal volume"
+    else:
+        return None
+    members.activate(locked, reason=reason)
+    PurchaseActivation.objects.create(member=locked, order=order, net_paise=net)
+    return outcome
 
 
 @transaction.atomic
@@ -66,91 +106,35 @@ def process_paid_order(order_id: int) -> CommissionRun | None:
     member = attribution.member
     if run.pv:
         PersonalVolumeEntry.objects.create(member=member, order=order, pv=run.pv, idempotency_key=f"pv:{order.pk}")
+
+    activated_by = None
+    if attribution.kind == AttributionKind.SELF:
+        activated_by = _activate_on_purchase(order, member, lines, version)
+    elif version and version.activation_min_pv and not member.activated_at:
+        if personal_volume(member) >= version.activation_min_pv:
+            members.activate(member, reason=f"Reached {version.activation_min_pv} personal volume")
+    member.refresh_from_db()
+    if activated_by:
+        pairs.record_activation(member)  # counted in the rows whatever the plan, so counters stay true
     if version is None:
         return run
 
-    if version.activation_min_pv and not member.activated_at:
-        if personal_volume(member) >= version.activation_min_pv:
-            members.activate(member, reason=f"Reached {version.activation_min_pv} personal volume")
-            member.refresh_from_db()
+    if activated_by == PURCHASE:
+        joining.pay_joining(run, member, version)
     if version.referral_enabled:
-        referral.pay_referral(run, attribution, lines)
-        run.save(update_fields=["skipped"])
+        repurchase = attribution.kind == AttributionKind.SELF and is_repurchase(order, member)
+        minimum = to_paise(get_site_settings().repurchase_min_amount)
+        if version.referral_repurchase_only and not repurchase:
+            run.note = "Referral commission is paid on repurchases, not on a member's first purchase."
+            run.save(update_fields=["note"])
+        elif repurchase and minimum and sum(line.net_paise for line in lines) < minimum:
+            run.note = f"The order is below the repurchase minimum of {format_inr(minimum)}."
+            run.save(update_fields=["note"])
+        else:
+            referral.pay_referral(run, attribution, lines)
+            run.save(update_fields=["skipped"])
     if version.binary_enabled:
         binary.credit_volume(order, member, sum(line.bv_paise for line in lines if line.binary_eligible))
     if run.pv:
         publish("member.eligibility_changed", {"member_id": member.pk}, dedupe_key=f"pv:{order.pk}")
     return run
-
-
-def _refunded_share(order: Order, lines, attribute: str, total: int) -> int:
-    """
-    Cumulative part of ``attribute`` that processed refunds have taken back.
-
-    Item-level refunds use exactly those lines; amount-only refunds apply proportionally.
-    """
-    from payments.models import RefundStatus
-
-    if order.order_status == OrderStatus.CANCELLED:
-        return total
-    refunds = order.refunds.filter(status=RefundStatus.PROCESSED, affects_order=True).prefetch_related("lines")
-    paid = to_paise(order.total_amount)
-    if sum(refund.amount_paise for refund in refunds) >= paid:
-        return total
-    by_item = {line.order_item_id: line for line in lines}
-    share = 0
-    for refund in refunds:
-        refund_lines = list(refund.lines.all())
-        if refund_lines:
-            for refund_line in refund_lines:
-                line = by_item.get(refund_line.order_item_id)
-                if line:
-                    share += prorate(getattr(line, attribute), refund_line.quantity, line.quantity)
-        else:
-            share += prorate(total, refund.amount_paise, paid)
-    return min(share, total)
-
-
-@transaction.atomic
-def process_reversal(order_id: int, reference: str) -> None:
-    """
-    Compensating entries after a processed refund or the cancellation of a paid order.
-
-    ``reference`` identifies the cause, so repeating it changes nothing.
-    """
-    order = Order.objects.select_for_update().get(pk=order_id)
-    run = process_paid_order(order_id)  # the reversal can be handled before the sale was
-    if run is None or not OrderAttribution.objects.filter(order=order).exists():
-        return
-    lines = _lines(order)
-
-    refunded_base = _refunded_share(order, lines, "commissionable_paise", run.commissionable_paise)
-    for commission in Commission.objects.filter(order=order, kind=CommissionKind.REFERRAL).order_by("beneficiary_id"):
-        reverse_to(
-            commission.pk,
-            prorate(commission.amount_paise, refunded_base, run.commissionable_paise),
-            reference=reference,
-            description=f"Refund on order {order.order_number}",
-        )
-
-    binary_total = sum(line.bv_paise for line in lines if line.binary_eligible)
-    refunded_bv = _refunded_share(order, lines, "bv_paise", binary_total)
-    binary.reverse_order_volume(order, refunded_bv, binary_total, reference=reference)
-
-    attribution = order.attribution
-    original = PersonalVolumeEntry.objects.filter(idempotency_key=f"pv:{order.pk}").first()
-    if original:
-        already = -PersonalVolumeEntry.objects.filter(order=order, pv__lt=0).aggregate(
-            total=Coalesce(Sum("pv"), 0)
-        )["total"]
-        delta = _refunded_share(order, lines, "pv", original.pv) - already
-        if delta > 0:
-            PersonalVolumeEntry.objects.get_or_create(
-                idempotency_key=f"pv:{order.pk}:{reference}",
-                defaults={"member": attribution.member, "order": order, "pv": -delta},
-            )
-            publish(
-                "member.eligibility_changed",
-                {"member_id": attribution.member_id},
-                dedupe_key=f"pv:{order.pk}:{reference}",
-            )

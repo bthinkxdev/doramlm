@@ -11,7 +11,6 @@ from datetime import date
 
 from django.db import transaction
 from django.db.models import F, Sum
-from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from compensation.models import (
@@ -25,8 +24,8 @@ from compensation.models import (
     VolumeType,
 )
 from compensation.selectors import active_version, ineligibility_reason
-from compensation.services.earnings import create_earning, reverse_to
-from core.money import BPS_DENOMINATOR, apply_bps, prorate
+from compensation.services.earnings import create_earning
+from core.money import BPS_DENOMINATOR, apply_bps
 from members.models import Member
 from network.models import BinaryPosition
 
@@ -231,115 +230,3 @@ def run_matching(day: date | None = None) -> int:
         if match_member(member_id, version, key):
             matched += 1
     return matched
-
-
-def _release_allocations(match, side: str, amount: int) -> int:
-    """Free ``amount`` of one leg's volume previously consumed by ``match`` (newest lots first)."""
-    needed = amount
-    allocations = (
-        BinaryAllocation.objects.select_for_update(of=("self",))
-        .filter(match=match, credit__side=side, released_paise__lt=F("amount_paise"))
-        .order_by("-id")
-    )
-    for allocation in allocations:
-        if needed == 0:
-            break
-        take = min(allocation.amount_paise - allocation.released_paise, needed)
-        allocation.released_paise += take
-        allocation.save(update_fields=["released_paise"])
-        needed -= take
-    return amount - needed
-
-
-def _undo_match(account: BinaryAccount, allocation: BinaryAllocation, take: int, *, key: str, reference: str) -> None:
-    """Undo ``take`` of one allocation: free both legs proportionally and claw back commission."""
-    side = allocation.credit.side
-    other = "R" if side == "L" else "L"
-    allocation.released_paise += take
-    allocation.save(update_fields=["released_paise"])
-    restored = {side: take}
-    match = allocation.match
-    if match is not None:
-        consumed = {"L": match.left_paise, "R": match.right_paise}
-        reversed_ = {"L": match.left_reversed_paise, "R": match.right_reversed_paise}
-        reversed_[side] = min(reversed_[side] + take, consumed[side])
-        other_target = prorate(consumed[other], reversed_[side], consumed[side])
-        other_amount = max(other_target - reversed_[other], 0)
-        if other_amount:
-            restored[other] = _release_allocations(match, other, other_amount)
-            reversed_[other] += restored[other]
-        match.left_reversed_paise, match.right_reversed_paise = reversed_["L"], reversed_["R"]
-        match.save(update_fields=["left_reversed_paise", "right_reversed_paise"])
-        commission = getattr(match, "commission", None)
-        if commission is not None:
-            share = max(
-                prorate(commission.amount_paise, reversed_["L"], consumed["L"]),
-                prorate(commission.amount_paise, reversed_["R"], consumed["R"]),
-            )
-            reverse_to(
-                commission.pk,
-                share,
-                reference=f"{reference}:match{match.pk}",
-                description="Binary commission reversed after a refund",
-            )
-    for leg, amount in restored.items():
-        if amount:
-            BinaryVolumeEntry.objects.create(
-                member_id=account.member_id,
-                side=leg,
-                entry_type=VolumeType.RESTORE,
-                amount_paise=amount,
-                match=match,
-                idempotency_key=f"{key}:restore:{allocation.pk}:{leg}",
-            )
-            setattr(account, _FIELD[leg], getattr(account, _FIELD[leg]) + amount)
-
-
-@transaction.atomic
-def reverse_order_volume(order, refunded_bv: int, total_bv: int, *, reference: str) -> None:
-    """Bring reversed volume for an order up to the refunded share, for every ancestor."""
-    credits = list(
-        BinaryVolumeEntry.objects.filter(order=order, entry_type=VolumeType.CREDIT).order_by("member_id")
-    )
-    if not credits or total_bv <= 0:
-        return
-    accounts = _lock_accounts([credit.member_id for credit in credits])
-    for credit in credits:
-        account = accounts[credit.member_id]
-        already = -BinaryVolumeEntry.objects.filter(reverses=credit, entry_type=VolumeType.REVERSAL).aggregate(
-            total=Coalesce(Sum("amount_paise"), 0)
-        )["total"]
-        delta = prorate(credit.amount_paise, refunded_bv, total_bv) - already
-        if delta <= 0:
-            continue
-        key = f"{reference}:{credit.pk}"
-        allocated = credit.allocations.aggregate(
-            total=Coalesce(Sum(F("amount_paise") - F("released_paise")), 0)
-        )["total"]
-        free = credit.amount_paise - already - allocated
-        needed = delta - min(free, delta)
-        if needed:
-            for allocation in (
-                BinaryAllocation.objects.select_for_update(of=("self",))
-                .select_related("credit", "match", "match__commission")
-                .filter(credit=credit, released_paise__lt=F("amount_paise"))
-                .order_by("-id")
-            ):
-                if needed == 0:
-                    break
-                allocation.refresh_from_db(fields=["released_paise"])
-                take = min(allocation.amount_paise - allocation.released_paise, needed)
-                if take:
-                    _undo_match(account, allocation, take, key=key, reference=reference)
-                    needed -= take
-        BinaryVolumeEntry.objects.create(
-            member_id=credit.member_id,
-            side=credit.side,
-            entry_type=VolumeType.REVERSAL,
-            amount_paise=-delta,
-            order=order,
-            reverses=credit,
-            idempotency_key=f"{key}:reversal",
-        )
-        setattr(account, _FIELD[credit.side], getattr(account, _FIELD[credit.side]) - delta)
-        account.save(update_fields=["left_paise", "right_paise"])

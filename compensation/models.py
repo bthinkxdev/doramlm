@@ -5,6 +5,8 @@ No rate lives in code. A version's rules can change only while it is a draft or 
 (database trigger), and each earning records the version that produced it.
 """
 
+from datetime import date
+
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
@@ -44,6 +46,11 @@ class Cycle(models.TextChoices):
     WEEKLY = "weekly", "Weekly"
 
 
+class ReferralSettlement(models.TextChoices):
+    HOLDING = "holding", "After the holding days"
+    MONTHLY = "monthly", "On the 1st of the next month"
+
+
 class RowReversalPolicy(models.TextChoices):
     KEEP = "keep", "Keep rewards already granted"
     REVERSE = "reverse", "Reverse the reward when the row no longer qualifies"
@@ -70,7 +77,7 @@ class PlanVersion(TimeStampedModel):
     notes = models.TextField(blank=True)
 
     commission_holding_days = models.PositiveSmallIntegerField(
-        default=7, help_text="Earnings stay pending this long (cover your return window)."
+        default=7, help_text="Earnings stay pending this long. A monthly referral plan pays on the 1st instead."
     )
     activation_min_pv = models.PositiveIntegerField(
         default=0, help_text="Personal volume that activates a member automatically. 0 = manual activation only."
@@ -96,6 +103,31 @@ class PlanVersion(TimeStampedModel):
     retail_referrer_is_level_one = models.BooleanField(
         default=True, help_text="For retail customers, the referring member receives level 1."
     )
+    referral_repurchase_only = models.BooleanField(
+        default=False,
+        help_text="Pay referral commission only on a member's purchases after the one that activated them.",
+    )
+    referral_settlement = models.CharField(
+        max_length=10,
+        choices=ReferralSettlement.choices,
+        default=ReferralSettlement.HOLDING,
+        help_text="When referral earnings reach the available balance. Monthly never pays before the holding days end.",
+    )
+
+    joining_enabled = models.BooleanField(default=False)
+    joining_bonus_paise = models.BigIntegerField(
+        default=0, help_text="Paid at once to the sponsor when a member they referred is activated by a purchase."
+    )
+    joining_requirement = models.CharField(max_length=14, choices=Requirement.choices, default=Requirement.ACTIVATED)
+
+    pair_enabled = models.BooleanField(default=False)
+    pair_rate_paise = models.BigIntegerField(
+        default=0, help_text="Paid for each pair: one activated person on the left and one on the right in the same row."
+    )
+    pair_weekly_cap = models.PositiveIntegerField(
+        default=0, help_text="Most pairs paid per member each Monday. The rest carry to the next Monday. 0 = no limit."
+    )
+    pair_requirement = models.CharField(max_length=14, choices=Requirement.choices, default=Requirement.ACTIVATED)
 
     binary_enabled = models.BooleanField(default=False)
     binary_rate_bps = models.PositiveIntegerField(default=0)
@@ -140,6 +172,10 @@ class PlanVersion(TimeStampedModel):
             models.CheckConstraint(
                 condition=~Q(status="active") | ~Q(legal_approval_reference=""),
                 name="plan_active_requires_legal_reference",
+            ),
+            models.CheckConstraint(
+                condition=Q(joining_bonus_paise__gte=0, pair_rate_paise__gte=0),
+                name="plan_income_amounts_non_negative",
             ),
         ]
 
@@ -219,10 +255,15 @@ class RowRule(models.Model):
 
 
 class ProductCompensation(TimeStampedModel):
-    """Per-product eligibility. A product without this record earns nothing."""
+    """
+    Per-product settings. A product without this record earns referral commission on its whole
+    price; binary volume and personal volume need a record.
+    """
 
     product = models.OneToOneField("catalog.Product", on_delete=models.CASCADE, related_name="compensation")
-    referral_eligible = models.BooleanField(default=False)
+    referral_eligible = models.BooleanField(
+        default=True, help_text="Switch off to keep this product out of referral commission."
+    )
     commissionable_bps = models.PositiveIntegerField(default=10000, help_text="Share of the selling price that is commissionable.")
     binary_eligible = models.BooleanField(default=False)
     bv_paise = models.BigIntegerField(default=0, help_text="Business volume per unit, in paise.")
@@ -424,6 +465,8 @@ class CommissionKind(models.TextChoices):
     REFERRAL = "referral", "Referral"
     BINARY = "binary", "Binary"
     ROW = "row", "Row reward"
+    JOINING = "joining", "Joining bonus"
+    PAIR = "pair", "Pair income"
 
 
 class CommissionStatus(models.TextChoices):
@@ -443,6 +486,13 @@ class Commission(TimeStampedModel):
     match = models.OneToOneField(BinaryMatch, null=True, blank=True, on_delete=models.PROTECT, related_name="commission")
     entitlement = models.OneToOneField(
         RowEntitlement, null=True, blank=True, on_delete=models.PROTECT, related_name="commission"
+    )
+    pair_settlement = models.OneToOneField(
+        "PairSettlement", null=True, blank=True, on_delete=models.PROTECT, related_name="commission"
+    )
+    source_member = models.ForeignKey(
+        "members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+        help_text="Joining bonus: the member whose activation paid it.",
     )
     level = models.PositiveSmallIntegerField(default=0)
     base_paise = models.BigIntegerField(default=0)
@@ -464,6 +514,9 @@ class Commission(TimeStampedModel):
             models.UniqueConstraint(
                 fields=["order", "beneficiary", "level"], condition=Q(kind="referral"), name="referral_commission_once"
             ),
+            models.UniqueConstraint(
+                fields=["source_member"], condition=Q(kind="joining"), name="joining_bonus_once_per_member"
+            ),
             models.CheckConstraint(condition=Q(amount_paise__gt=0), name="commission_positive"),
             models.CheckConstraint(
                 condition=Q(reversed_paise__gte=0, reversed_paise__lte=F("amount_paise")),
@@ -482,4 +535,96 @@ class CommissionReversal(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["commission", "reference"], name="commission_reversal_once")
+        ]
+
+
+class PurchaseActivation(models.Model):
+    """The order that activated a member. Orders after it are the member's repurchases."""
+
+    member = models.OneToOneField("members.Member", on_delete=models.PROTECT, related_name="purchase_activation")
+    order = models.OneToOneField("orders.Order", on_delete=models.PROTECT, related_name="activated_member")
+    net_paise = models.BigIntegerField(help_text="Merchandise value after discounts, without delivery.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class PairCredit(models.Model):
+    """Marks an activated member as counted in the pair counters of every placement ancestor, once."""
+
+    member = models.OneToOneField("members.Member", on_delete=models.PROTECT, related_name="pair_credit")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class PairCounter(models.Model):
+    """
+    Activated people on each side of a member in one row (``row`` levels below them).
+    A row's pairs are the smaller of the two counts.
+    """
+
+    member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="pair_counters")
+    row = models.PositiveSmallIntegerField()
+    left = models.PositiveIntegerField(default=0)
+    right = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["member_id", "row"]
+        constraints = [models.UniqueConstraint(fields=["member", "row"], name="pair_counter_uniq")]
+
+    @property
+    def pairs(self) -> int:
+        return min(self.left, self.right)
+
+
+class PairStatus(models.TextChoices):
+    OPEN = "open", "Waiting for Monday"
+    SETTLED = "settled", "Paid"
+    NOT_PAID = "not_paid", "No plan was paying pairs"
+
+
+class PairSettlement(models.Model):
+    """One Monday's payment of pairs to one member. Unique, so a rerun cannot pay twice."""
+
+    member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="pair_settlements")
+    week_key = models.CharField(max_length=10, help_text="The Monday, as YYYY-MM-DD.")
+    pairs = models.PositiveIntegerField()
+    amount_paise = models.BigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def monday(self):
+        return date.fromisoformat(self.week_key)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["member", "week_key"], name="pair_one_settlement_per_week"),
+            models.CheckConstraint(condition=Q(pairs__gt=0, amount_paise__gt=0), name="pair_settlement_positive"),
+        ]
+
+
+class PairCompletion(models.Model):
+    """One completed pair. Only an ``open`` pair with a plan version is ever paid."""
+
+    member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="pair_completions")
+    row = models.PositiveSmallIntegerField()
+    pair_number = models.PositiveIntegerField()
+    trigger_member = models.ForeignKey(
+        "members.Member", on_delete=models.PROTECT, related_name="+", help_text="Whose activation completed the pair."
+    )
+    version = models.ForeignKey(PlanVersion, null=True, on_delete=models.PROTECT, related_name="+")
+    rate_paise = models.BigIntegerField(default=0)
+    status = models.CharField(max_length=8, choices=PairStatus.choices, default=PairStatus.OPEN)
+    settlement = models.ForeignKey(PairSettlement, null=True, on_delete=models.PROTECT, related_name="completions")
+    completed_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(fields=["member", "row", "pair_number"], name="pair_completion_uniq"),
+            models.CheckConstraint(
+                condition=~Q(status="settled") | Q(settlement__isnull=False), name="pair_settled_has_settlement"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["member", "status"], name="pair_member_status_idx"),
+            models.Index(fields=["trigger_member"], name="pair_trigger_idx"),
         ]

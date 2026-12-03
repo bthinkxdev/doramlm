@@ -15,7 +15,7 @@ The menu shows only what your role allows. Every change is recorded in the audit
 | Role | Can |
 |---|---|
 | SuperAdmin | Everything, including approving compensation plans and managing staff |
-| StoreAdmin | Catalogue, content, marketing, orders, returns, refunds, customers, reports, settings, support |
+| StoreAdmin | Catalogue, content, marketing, orders, refunds for payment errors, customers, reports, settings, support |
 | FinanceAdmin | Payments, refunds, reports, wallets and adjustments, withdrawals and settlement, audit (including export), background work |
 | ComplianceOfficer | Members (view), identity and bank checks, plans and wallets (view), audit (including export) |
 | NetworkAdmin | Members (including editing profiles and photos), placement corrections, drafting compensation plans |
@@ -25,7 +25,8 @@ Give each person the smallest role that works, and separate who approves money f
 
 ## First setup
 
-1. **Settings:** project name, member ID prefix, logo, contact details, delivery charge. A new
+1. **Settings:** project name, member ID prefix, logo, contact details, delivery charge, and the
+   **minimum purchase that activates a member** (default ₹1,000). A new
    name appears everywhere at once; a new prefix applies to members registered afterwards.
    Fill in **Business details and grievance officer**: Indian e-commerce and direct selling rules
    require them to be shown, and the Contact page shows them once entered.
@@ -67,8 +68,8 @@ The shop is laid out like a grocery app for household goods.
 | Orders | **Orders**: confirm, mark ready to ship, tracking. India Post is the courier; later stages come from its updates. |
 | Money on an order | Order → **Payments and refunds**. Investigate anything flagged "needs refund". |
 | Cash on delivery | After delivery: **Record cash collected on delivery** with the remittance reference |
-| Returns | **Returns** |
-| Earnings | **Compensation → Earnings**; release due earnings or run matching manually if needed |
+| Returns | None. All sales are final; there is no returns screen. Refunds are only for payment errors. |
+| Earnings | **Compensation → Earnings**; release due earnings, run matching or pay this week's pairs manually if needed |
 | Support | **Support**: reply, or send an announcement |
 | Reviews | **Online store → Reviews**. Only buyers whose order was delivered can write one, once per product |
 | Reports | The screen covers at most 366 days at a time; the export follows the dates you choose |

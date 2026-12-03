@@ -33,7 +33,7 @@ from django.utils import timezone
 
 #test labels covering every India Post module (client, services, models, tasks, views, admin, UAT runner,
 #checkout validation, returns pickup)
-DEFAULT_LABELS = ["indiapost", "returns"]
+DEFAULT_LABELS = ["indiapost"]
 
 #test class -> the module / feature area it covers, for the per-module summary
 AREA_BY_CLASS = {
@@ -59,14 +59,6 @@ AREA_BY_CLASS = {
     "ReversePickupTests": "Reverse pickup (India Post PICKUP booking)",
     "UATRunnerTests": "Staging runner and connectivity diagnosis",
     "ConnectionCheckTests": "Staging runner and connectivity diagnosis",
-    "EligibilityTests": "Customer returns: eligibility and requests",
-    "CreateRequestTests": "Customer returns: eligibility and requests",
-    "CustomerPageTests": "Customer returns: eligibility and requests",
-    "ReturnWindowSettingTests": "Customer returns: eligibility and requests",
-    "ApprovalTests": "Customer returns: approval, pickup and close-out",
-    "PickupTests": "Customer returns: approval, pickup and close-out",
-    "CloseOutTests": "Customer returns: approval, pickup and close-out",
-    "DashboardTests": "Customer returns: approval, pickup and close-out",
 }
 
 

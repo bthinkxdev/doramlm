@@ -12,6 +12,7 @@ urlpatterns = [
     path("referrals/", v.referrals, name="referrals"),
     path("tree/", v.tree, name="tree"),
     path("rows/", v.rows_view, name="rows"),
+    path("pairs/", v.pairs, name="pairs"),
     path("earnings/", v.earnings, name="earnings"),
     path("earnings/export/", v.earnings_export, name="earnings-export"),
     path("wallet/", v.wallet, name="wallet"),

@@ -1,7 +1,7 @@
 """
 Replay about two months of network activity through the real services.
 
-Sign-ups, sponsorship and placement, orders and payments, referral and binary earnings, row rewards,
+Sign-ups, sponsorship and placement, orders and payments, joining bonuses, pair income, repurchase level income,
 identity checks, bank accounts and withdrawals are all produced by the same code that runs in
 production, with the clock moved back so each thing happens on its own day. Every figure shown
 afterwards, from a member's wallet to the company liabilities, is therefore calculated, not typed in.
@@ -35,9 +35,9 @@ from accounts.models import Address
 from accounts.services import ensure_customer_profile_for_user
 from cart.models import Cart, CartItem
 from checkout.services import create_checkout_session, place_order, update_checkout_session
-from compensation.models import Commission, PlanStatus, RewardType, RowCriterion
+from compensation.models import Commission, PlanStatus
 from compensation.selectors import active_version
-from compensation.services import binary, plans
+from compensation.services import pairs, plans
 from compensation.services.earnings import release_due
 from core.exceptions import BusinessError
 from core.models import Currency
@@ -80,7 +80,7 @@ TICKETS = [
     (TicketCategory.NETWORK, "Where can I see my left and right team?", "I joined last week and want to see who is placed under me on each side."),
     (TicketCategory.WALLET, "Withdrawal still under review", "I requested a withdrawal earlier this week and it still shows as under review."),
     (TicketCategory.PAYMENT, "Need a copy of my invoice", "Please share the tax invoice for my last order for my records."),
-    (TicketCategory.NETWORK, "How is my binary income calculated?", "I would like to understand why my matching amount differs from what I expected."),
+    (TicketCategory.NETWORK, "How is my pair income calculated?", "I would like to understand how many pairs I have formed and when they are paid."),
     (TicketCategory.OTHER, "Change my delivery address", "I am moving and would like deliveries to go to a new address."),
 ]
 STAFF_REPLIES = [
@@ -275,25 +275,22 @@ class Simulation:
             version,
             {
                 "commission_holding_days": 3,
-                "activation_min_pv": 100,
                 "referral_enabled": True,
-                "referral_max_total_bps": 1800,
-                "binary_enabled": True,
-                "binary_rate_bps": 1000,
-                "binary_match_step_paise": 100,
-                "binary_cap_paise": 500_000,
-                "binary_needs_direct_each_leg": True,
-                "rows_enabled": True,
+                "referral_max_total_bps": 1500,
+                "referral_repurchase_only": True,
+                "referral_settlement": "monthly",
+                "joining_enabled": True,
+                "joining_bonus_paise": 10_000,
+                "pair_enabled": True,
+                "pair_rate_paise": 10_000,
+                "pair_weekly_cap": 50,
             },
             actor=self.admin,
         )
         plans.replace_rules(
             version,
-            referral=[{"level": 1, "rate_bps": 1000}, {"level": 2, "rate_bps": 500}, {"level": 3, "rate_bps": 300}],
-            rows=[
-                {"row_number": number, "criterion": RowCriterion.ACTIVATED, "reward_type": RewardType.CASH, "reward_amount": rupees * 100}
-                for number, rupees in ((1, 150), (2, 400), (3, 1000), (4, 2500))
-            ],
+            referral=[{"level": level, "rate_bps": rate} for level, rate in enumerate((500, 400, 300, 200, 100), 1)],
+            rows=[],
             actor=self.admin,
         )
         plans.transition(version, PlanStatus.PENDING_APPROVAL, actor=self.admin)
@@ -586,7 +583,7 @@ class Simulation:
     # ------------------------------------------------------------------ the days
     def end_of_day(self) -> None:
         self.clock.at(self.today, 23, 40)
-        binary.run_matching(self.today)
+        pairs.run_settlement(self.today)
         release_due(now=self.clock.now())
         self.drain()
 
@@ -657,7 +654,7 @@ class Simulation:
             key = f"{row['kind']} ({row['status']})"
             report.earnings[key] = report.earnings.get(key, 0) + 1
         report.payouts = dict(Counter(PayoutRequest.objects.values_list("status", flat=True)))
-        report.problems = ledger_selectors.reconcile() + payouts.reconcile()
+        report.problems = ledger_selectors.reconcile() + payouts.reconcile() + pairs.verify()
         report.failed_events = (
             OutboxEvent.objects.filter(pk__gt=self.outbox_floor).exclude(status=OutboxStatus.DONE).count()
         )

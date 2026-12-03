@@ -126,6 +126,8 @@ def product(price: str = "1000.00", stock: int = 1000, *, eligible: bool = True,
             pv=pv,
             **comp,
         )
+    else:  # a product with no record at all earns referral commission, so "not eligible" is an explicit switch
+        ProductCompensation.objects.create(product=item, referral_eligible=False)
     return item
 
 
@@ -169,6 +171,15 @@ def paid_order(buyer: Member | None, item: Product, **kwargs):
     drain()
     order.refresh_from_db()
     return order
+
+
+def set_activation_minimum(rupees) -> None:
+    """The shop's minimum purchase that activates a member (0 = staff activate by hand)."""
+    from core.services import get_site_settings
+
+    settings = get_site_settings()
+    settings.member_activation_min_amount = Decimal(rupees)
+    settings.save(update_fields=["member_activation_min_amount"])
 
 
 def give_cash(member: Member, paise: int) -> None:

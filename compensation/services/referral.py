@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from django.utils import timezone
+
 from compensation.models import (
     AttributionKind,
     CommissionKind,
@@ -10,7 +12,7 @@ from compensation.models import (
     UnqualifiedRule,
 )
 from compensation.selectors import ineligibility_reason
-from compensation.services.earnings import create_earning
+from compensation.services.earnings import create_earning, referral_available_at
 from core.money import apply_bps
 from members.models import Member
 from network.models import SponsorNode
@@ -62,6 +64,7 @@ def pay_referral(run: CommissionRun, attribution, lines) -> None:
     candidates = _upline(attribution.member, attribution.kind, version)
     compress = version.referral_unqualified_rule == UnqualifiedRule.COMPRESS
     position = 0
+    available_at = referral_available_at(version, timezone.now())
 
     for level, (amount, base, rate) in _level_amounts(version, lines).items():
         beneficiary = None
@@ -103,6 +106,7 @@ def pay_referral(run: CommissionRun, attribution, lines) -> None:
             source=run.order,
             order=run.order,
             run=run,
+            available_at=available_at,
             level=level,
             base_paise=base,
             rate_bps=rate,

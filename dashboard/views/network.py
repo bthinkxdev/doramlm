@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET, require_POST
 from audit import services as audit
 from audit.models import AuditLog
 from compensation.models import RowProgress
-from compensation.selectors import commissions_for
+from compensation.selectors import commissions_for, joining_summary, pair_summary, purchase_summary, repurchase_summary
 from compensation.services.rows import evaluate_member
 from core.csv_export import csv_response
 from core.money import format_inr, to_paise
@@ -39,6 +39,7 @@ from dashboard.ops import (
     table,
 )
 from ledger import adjustments
+from ledger.selectors import statement as cash_statement
 from ledger.selectors import wallet_summary
 from members import services as members
 from members.models import KycSubmission, Member
@@ -260,6 +261,30 @@ def member_detail(request, pk: int):
             ("Total earned", format_inr(cash["total_earned"])), ("Withdrawn", format_inr(cash["total_withdrawn"])),
             ("Tokens available", tokens["available"]), ("Tokens reserved", tokens["reserved"]),
         ]))
+        purchases, pair, joined, repurchase = purchase_summary(member), pair_summary(member), joining_summary(member), repurchase_summary(member)
+        blocks.append(details("Purchases and income", [
+            ("Orders paid", purchases["count"]), ("Total purchases", f"₹{purchases['spent']:.2f}"),
+            ("Activated by order", purchases["activation_order"].order_number if purchases["activation_order"] else "Not by a purchase"),
+            ("Joining bonuses", f"{format_inr(joined['earned_paise'])} from {joined['count']} member(s)"),
+            ("Pairs", f"{pair['pairs']} formed ({pair['left']} left, {pair['right']} right activated)"),
+            ("Pair income paid", f"{format_inr(pair['paid_paise'])} for {pair['paid_pairs']} pair(s)"),
+            ("Pairs waiting for Monday", f"{format_inr(pair['waiting_paise'])} for {pair['waiting_pairs']} pair(s)"),
+            ("Repurchase referral earned", f"{format_inr(repurchase['earned_paise'])}, {format_inr(repurchase['held_paise'])} still held"),
+        ]))
+        blocks.append(table("Pair rows", ["Row", "Left", "Right", "Pairs"], [
+            [r["row"], r["left"], r["right"], r["pairs"]] for r in pair["rows"]
+        ], empty="Nobody below this member is activated yet."))
+        blocks.append(table("Referral levels and repurchase commission", ["Level", "Rate", "Members", "Activated", "Commission", "Still held"], [
+            [t["label"], f"{t['rate_bps'] / 100:g}%" if t["rate_bps"] else "—", t["people"], t["activated"], format_inr(t["earned"]), format_inr(t["held"])]
+            for t in referral_levels.build(member, 1, page_size=1, full_names=True)["tabs"]
+        ]))
+        blocks.append(table("Purchase history", ["Order", "Paid", "Status", "Total"], [
+            [o.order_number, o.paid_at, o.get_order_status_display(), f"₹{o.total_amount:.2f}"] for o in purchases["history"]
+        ], empty="No purchases yet."))
+        blocks.append(table("Wallet transactions", ["Date", "Description", "Amount", "Balance after"], [
+            [line.entry.created_at, line.entry.description, ("+" if line.direction == "C" else "−") + format_inr(line.amount_paise), format_inr(line.balance_after_paise)]
+            for line in cash_statement(member)[:10]
+        ], empty="No cash transactions yet."))
         blocks.append(table("Recent earnings", ["Date", "Type", "Amount", "Reversed", "Status"], [
             [c.created_at, c.get_kind_display(), format_inr(c.amount_paise), format_inr(c.reversed_paise), c.get_status_display()]
             for c in commissions_for(member)[:10]
@@ -305,7 +330,7 @@ def member_detail(request, pk: int):
                               confirm="Post this wallet adjustment?", help="Adjustments are permanent ledger entries and are audited."))
     if perms("network_manage") and position.parent:
         actions.append(Action("Correct binary placement", url, "Move branch", MoveForm(), {"action": "move"}, style="danger",
-                              confirm="Move this member and everyone below them?", help="Not possible once business volume has been booked from this branch."))
+                              confirm="Move this member and everyone below them?", help="Not possible once business volume has been booked from this branch, or once pairs above it have been paid."))
     if actions:
         blocks.append(forms_block("Actions", actions))
     return page(request, title=f"{member.member_id} · {member.full_name}", section="members", blocks=blocks,

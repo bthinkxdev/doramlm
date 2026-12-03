@@ -18,7 +18,9 @@ from catalog.models import Category, Product
 from compensation.models import (
     BinaryMatch,
     Commission,
+    CommissionKind,
     CommissionRun,
+    PairSettlement,
     PlanStatus,
     PlanVersion,
     ProductCompensation,
@@ -27,7 +29,7 @@ from compensation.models import (
     RowEntitlement,
     Requirement,
 )
-from compensation.services import binary, earnings, plans
+from compensation.services import binary, earnings, pairs, plans
 from core.csv_export import csv_response
 from core.money import MAX_UNITS, MONEY_DIGITS, format_inr, from_paise, to_paise
 from dashboard.access import has_admin_perm, require_admin
@@ -68,6 +70,15 @@ class SettingsForm(forms.ModelForm):
                    "created_by", "approved_by", "approved_at", "activated_at"]
         labels = {
             "referral_max_total_bps": "Referral ceiling (basis points)",
+            "referral_repurchase_only": "Referral commission on repurchases only",
+            "referral_settlement": "Referral earnings are paid",
+            "joining_enabled": "Joining bonus enabled",
+            "joining_bonus_paise": "Joining bonus (paise)",
+            "joining_requirement": "Sponsor needs, to receive the joining bonus",
+            "pair_enabled": "Pair income enabled",
+            "pair_rate_paise": "Paid per pair (paise)",
+            "pair_weekly_cap": "Most pairs paid per member each Monday (0 = no limit)",
+            "pair_requirement": "Member needs, to be paid pairs",
             "binary_rate_bps": "Binary rate on matched volume (basis points)",
             "referral_max_per_order_paise": "Referral cap per sponsor per order (paise)",
             "binary_match_step_paise": "Matching step (paise)",
@@ -318,7 +329,7 @@ def plan_version_action(request, pk: int):
 # --- product eligibility --------------------------------------------------------------------------
 class ProductForm(ActionForm):
     product = forms.ModelChoiceField(queryset=Product.objects.order_by("name"))
-    referral_eligible = forms.BooleanField(required=False)
+    referral_eligible = forms.BooleanField(required=False, initial=True, label="Earns referral commission")
     commissionable_percent = forms.DecimalField(min_value=0, max_value=100, decimal_places=2, initial=100, label="Commissionable share of price (%)")
     binary_eligible = forms.BooleanField(required=False)
     bv_rupees = forms.DecimalField(min_value=0, max_digits=MONEY_DIGITS, decimal_places=2, initial=0, label="Business volume per unit (₹)")
@@ -332,14 +343,15 @@ def product_compensation(request):
     page_obj = paginate(request, ProductCompensation.objects.select_related("product").order_by("product__name"))
     can_edit = has_admin_perm(request.user, "compensation_manage")
     return page(request, title="Product eligibility", section="compensation",
-                subtitle="Changes apply to orders created afterwards; existing orders keep their snapshot.",
+                subtitle="Every product earns referral commission on its full price unless it is switched off here. "
+                         "Changes apply to orders created afterwards; existing orders keep their snapshot.",
                 actions=[link("Plans", "dashboard:plan-list")],
                 blocks=[
                     table("", ["Product", "Referral", "Commissionable", "Binary", "BV per unit", "PV", "Tokens"], [
                         [c.product.name, "Yes" if c.referral_eligible else "No", f"{c.commissionable_bps / 100:g}%",
                          "Yes" if c.binary_eligible else "No", format_inr(c.bv_paise), c.pv, "Yes" if c.token_redeemable else "No"]
                         for c in page_obj.object_list
-                    ], page=page_obj, empty="No product is eligible for earnings yet."),
+                    ], page=page_obj, empty="No product has special settings. All products earn referral commission on their full price."),
                     forms_block("Set a product", [Action("Product settings", reverse("dashboard:product-compensation-save"), "Save", ProductForm())]) if can_edit else None,
                 ])
 
@@ -368,7 +380,7 @@ def product_compensation_save(request):
 
 # --- earnings and processing ----------------------------------------------------------------------
 class EarningFilter(ActionForm):
-    kind = forms.ChoiceField(required=False, choices=[("", "All"), ("referral", "Referral"), ("binary", "Binary"), ("row", "Row reward")])
+    kind = forms.ChoiceField(required=False, choices=[("", "All"), *CommissionKind.choices])
     status = forms.ChoiceField(required=False, choices=[("", "All"), ("pending", "Pending"), ("released", "Released"), ("reversed", "Reversed")])
     member = forms.CharField(required=False, label="Member ID")
 
@@ -405,8 +417,12 @@ def commissions(request):
                     ], page=page_obj, empty="No earnings."),
                     table("Recent order calculations", ["Order", "Version", "Commissionable", "Volume", "Note", "Levels not paid"], [
                         [r.order.order_number, str(r.version) if r.version else None, format_inr(r.commissionable_paise), format_inr(r.bv_paise), r.note,
-                         "\n".join(f"L{s.get('level')}: {s.get('member') or '—'}, {s.get('reason')}" for s in r.skipped)] for r in runs
+                         "\n".join(f"{'L' if isinstance(s.get('level'), int) else ''}{s.get('level')}: {s.get('member') or '—'}, {s.get('reason')}" for s in r.skipped)] for r in runs
                     ]),
+                    table("Recent pair payments", ["Week of", "Member", "Pairs", "Amount"], [
+                        [s.monday, member_cell(s.member), s.pairs, format_inr(s.amount_paise)]
+                        for s in PairSettlement.objects.select_related("member")[:15]
+                    ], note="Pairs completed before a Monday are paid that Monday, up to the plan's weekly cap."),
                     table("Recent binary matches", ["Cycle", "Member", "Left", "Right", "Commission", "Capped"], [
                         [m.cycle_key, member_cell(m.member), format_inr(m.left_paise), format_inr(m.right_paise), format_inr(m.commission_paise), "Yes" if m.capped else "No"]
                         for m in BinaryMatch.objects.select_related("member")[:15]
@@ -419,6 +435,7 @@ def commissions(request):
                     forms_block("Processing", [
                         button("Release earnings that are due", process, hidden={"job": "release"}),
                         button("Run binary matching now", process, hidden={"job": "binary"}, confirm="Run matching for the current cycle?"),
+                        button("Pay this week's pairs now", process, hidden={"job": "pairs"}, confirm="Pay the pairs due this Monday? It does nothing if they were already paid."),
                     ]) if can_run else None,
                 ])
 
@@ -430,7 +447,11 @@ def compensation_process(request):
         raise PermissionDenied
     back = reverse("dashboard:commissions")
     job = request.POST.get("job")
-    jobs = {"release": (earnings.release_due, "Released {result} earning(s)."), "binary": (binary.run_matching, "Created {result} match(es).")}
+    jobs = {
+        "release": (earnings.release_due, "Released {result} earning(s)."),
+        "binary": (binary.run_matching, "Created {result} match(es)."),
+        "pairs": (pairs.run_settlement, "Paid pairs to {result} member(s)."),
+    }
     if job not in jobs:
         raise Http404
     func, message = jobs[job]

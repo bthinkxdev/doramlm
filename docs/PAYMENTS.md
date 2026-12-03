@@ -55,7 +55,8 @@ Order, **Payments and refunds**, **Refund**.
 | Already paid by bank, UPI or cash | Needs the reference; counts immediately. |
 
 The total can never exceed the money captured. A processed refund updates payment state, returns
-stock if asked, returns tokens and reverses earnings.
+stock if asked and returns tokens. Earnings are never reversed: all sales are final, and refunds exist
+only for payment errors.
 
 ## Test mode checklist
 
@@ -64,7 +65,7 @@ stock if asked, returns tokens and reverses earnings.
 - [ ] Failed payment releases stock
 - [ ] Webhook replay from the Razorpay dashboard changes nothing
 - [ ] Wrong webhook secret is rejected with status 400
-- [ ] Full and partial refunds reach "processed" and reverse commission
+- [ ] Full and partial refunds reach "processed" and leave earnings unchanged
 - [ ] Auto capture setting behaves as expected
 - [ ] `python manage.py reconcile` passes and Razorpay settlement totals match the order totals
 

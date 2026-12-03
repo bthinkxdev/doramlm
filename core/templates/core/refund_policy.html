@@ -5,62 +5,33 @@
 
 {% block content %}
 <div class="container page-container py-4">
-  <h1 class="section-title mb-4">{% trans "Refund Policy" %}</h1>
+  <h1 class="section-title mb-4">{% trans "No Returns and No Refunds" %}</h1>
 
   <div class="card p-4">
     <p class="text-muted small">{% trans "Last updated" %}: {% now "F Y" %}</p>
 
-    <p>Thank you for shopping with {{ brand_name }}. We value customer satisfaction and aim to provide high-quality products. Please read this policy carefully to understand the conditions under which returns are accepted. We do not offer cash or payment refunds — approved returns are resolved only with a replacement of the same product.</p>
+    <p>{% trans "All sales are final. Once an order is placed and paid, it cannot be returned, exchanged, replaced, cancelled or refunded. Please check the product, pack size, price and delivery address carefully before you pay." %}</p>
 
-    <h2 class="h6 mt-3">{% trans "Eligibility for Returns" %}</h2>
-    <p class="mb-1">{% trans "Returns are accepted only under the following condition:" %}</p>
+    <h2 class="h6 mt-3">{% trans "What this means" %}</h2>
     <ul>
-      <li>{% trans "The product received is damaged due to our packaging or handling." %}</li>
-    </ul>
-    <p class="mb-1">{% trans "We do not accept returns for:" %}</p>
-    <ul class="mb-0">
-      <li>{% trans "Change of mind" %}</li>
-      <li>{% trans "Incorrect product selection by the customer" %}</li>
-      <li>{% trans "Color or texture variation" %}</li>
-      <li>{% trans "Normal wear and tear" %}</li>
-      <li>{% trans "Incorrect address provided by the customer" %}</li>
+      <li>{% trans "We do not accept returns or exchanges, including for change of mind or a wrong selection." %}</li>
+      <li>{% trans "We do not give refunds or replacements, and paid orders cannot be cancelled." %}</li>
+      <li>{% trans "Member income earned on a purchase is not taken back because of a later complaint." %}</li>
     </ul>
 
-    <h2 class="h6 mt-3">{% trans "Return Request Timeframe" %}</h2>
-    <p>{% trans "Any eligible return request must be initiated within 2 days of receiving the product. Requests made after this period will not be accepted." %}</p>
+    <h2 class="h6 mt-3">{% trans "Payment errors" %}</h2>
+    <p>{% trans "If you were charged twice for one order, or your money was taken but no order was confirmed, write to us with your payment reference. We will return the amount to the original payment method after we have checked it with the payment gateway." %}</p>
 
-    <h2 class="h6 mt-3">{% trans "Proof of Damage" %}</h2>
-    <p class="mb-1">{% trans "To process a return request, customers must provide:" %}</p>
-    <ul>
-      <li>{% trans "Clear photos or videos showing the damaged product and packaging." %}</li>
-      <li>{% trans "Order number and registered contact details." %}</li>
-    </ul>
-    <p>{% trans "Requests without valid proof may be rejected." %}</p>
-
-    <h2 class="h6 mt-3">{% trans "Return Shipping Charges" %}</h2>
-    <p class="mb-1">{% trans "Customers are responsible for return shipping costs for both directions, approximately ₹150." %}</p>
-    <p>{% trans "Shipping charges are non-refundable unless explicitly stated." %}</p>
-
-    <h2 class="h6 mt-3">{% trans "Inspection and Approval" %}</h2>
-    <p class="mb-1">{% trans "Once the returned product is received, it will be inspected for verification." %}</p>
-    <p class="mb-1">{% trans "If the damage is confirmed, a replacement will be approved." %}</p>
-    <p>{% trans "If the product does not meet eligibility conditions, the return will be declined and returned to the customer at their expense." %}</p>
-
-    <h2 class="h6 mt-3">{% trans "Replacement Policy" %}</h2>
-    <p class="mb-1">{% trans "We do not offer refunds. Approved returns are resolved only by replacing the product with the same item — no cash or payment refunds are issued under any circumstances." %}</p>
-    <p>{% trans "Replacements are subject to stock availability of the same product and variant." %}</p>
-
-    <h2 class="h6 mt-3">{% trans "Order Cancellation" %}</h2>
-    <p class="mb-1">{% trans "Orders can only be cancelled before dispatch." %}</p>
-    <p>{% trans "Once shipped, orders cannot be cancelled and must follow the return policy conditions." %}</p>
+    <h2 class="h6 mt-3">{% trans "Your legal rights" %}</h2>
+    <p>{% trans "This policy does not limit any right you have under the consumer protection laws that apply to you." %}</p>
 
     <h2 class="h6 mt-3">{% trans "Policy Modifications" %}</h2>
-    <p class="mb-0">{{ brand_name }} reserves the right to modify this policy at any time without prior notice. Changes become effective immediately upon posting on the website.</p>
+    <p class="mb-0">{{ brand_name }} reserves the right to modify this policy at any time. Changes apply to orders placed after they are posted on the website.</p>
   </div>
 
   <div class="card p-4 mt-4">
     <h2 class="h6 mb-3">{% trans "Contact Information" %}</h2>
-    <p class="mb-1">{% trans "For return or replacement requests, please contact:" %}</p>
+    <p class="mb-1">{% trans "For payment errors or any question about an order, please contact:" %}</p>
     <p class="mb-1">{% trans "Email" %}: {% if site_settings.vendor_email %}<a href="mailto:{{ site_settings.vendor_email }}">{{ site_settings.vendor_email }}</a>{% else %}{% trans "see our contact page" %}{% endif %}</p>
     {% if site_settings.primary_phone %}<p class="mb-0">{% trans "Phone" %}: <a href="tel:{{ site_settings.primary_phone_tel }}">{{ site_settings.primary_phone }}</a></p>{% endif %}
   </div>

@@ -18,6 +18,12 @@
               <p class="small text-secondary mb-0">Indian e-commerce and direct selling rules require these to be shown on the site. They appear on the Contact page once filled in.</p>
             </div>
             {% endif %}
+            {% if field.name == 'member_activation_min_amount' %}
+            <div class="col-12 mt-3 mb-2">
+              <h2 class="h5 border-bottom pb-2 fw-semibold text-dark">Member activation</h2>
+              <p class="small text-secondary mb-0">New members stay inactive, and earn nothing for anyone, until their first order reaches this amount.</p>
+            </div>
+            {% endif %}
             {% if field.name == 'meta_pixel_id' %}
             <div class="col-12 mt-3 mb-2">
               <h2 class="h5 border-bottom pb-2 fw-semibold text-dark">Meta Pixel (Facebook / Instagram tracking)</h2>

@@ -1,7 +1,7 @@
 """
 Refunds: requested, initiated with the provider, then processed.
 
-Only a processed refund changes order money, restocks, returns tokens and reverses earnings.
+Only a processed refund changes order money, restocks and returns tokens. Earnings are final and are never reversed.
 """
 
 from __future__ import annotations

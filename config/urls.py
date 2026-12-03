@@ -50,7 +50,6 @@ urlpatterns = [
     path("reports/", include("reports.urls")),
     path("dashboard/", include("dashboard.urls")),
     path("indiapost/", include("indiapost.urls")),
-    path("returns/", include("returns.urls")),
     path("portal/", include("portal.urls")),
     path("r/<str:code>/", portal_views.referral, name="referral"),
     path("api/v1/", include("api.urls")),

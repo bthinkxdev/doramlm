@@ -6,6 +6,10 @@ Open a member's referral link, or choose **Join** and enter their referral code.
 shop with us, sign in first and join from your account. Joining is optional; you can buy without
 being a member. Verify your email using the link we send.
 
+After you join you are **not activated**. Order products worth at least the minimum shown on your
+home page (₹1,000 unless the shop changes it) in a single order and your membership activates. Until
+then you earn nothing, and you do not count towards your sponsor's earnings.
+
 ## Your home page
 
 The site opens here after you sign in. The shop is under **Online store** in the menu.
@@ -19,7 +23,7 @@ withdrawals, orders and alerts.
   activated. Only a short name is shown; contact details stay private.
 * **My referrals:** an **All** tab (everyone below you, with their level) and one tab per level, 1 to 5. Level 1 is the people you referred directly; level 2 is
   the people they referred, and so on. Each person shows their photo, short name, member ID, who referred
-  them, whether they are activated, and **what they have earned you** (net of any refunds, with the part
+  them, whether they are activated, and **what they have earned you** (with the part
   still in the holding period shown separately). Each tab also shows what the current plan pays at that
   level. Sales to retail customers who used your link are not part of a level and are not counted there.
 * **Tree:** your left and right team as round photos, up to **7 levels at once with no scrolling or
@@ -57,7 +61,21 @@ sponsor's team.
 
 * **Pending:** waiting for the holding period to end.
 * **Released:** available in your wallet.
-* **Reversed:** an order was refunded or cancelled.
+* **Reversed:** an administrator corrected it. Income is final: it is not taken back because an order was refunded or cancelled.
+
+There are three kinds of income:
+
+* **Joining bonus:** a fixed amount, available at once, when someone you referred is activated by
+  their first order.
+* **Pair income:** one activated person on your left and one on your right **in the same row** make
+  a pair. See **Pair income** for each row. Pairs are paid every Monday, up to the weekly limit; any
+  more are paid the following Monday.
+* **Repurchase commission:** a percentage of what your team buys from their second order onwards,
+  down to five levels, shown under **My referrals**. It is paid on the 1st of the next month.
+
+Your **Account** page shows your purchases and earnings together, with your left and right team, your
+referral levels and what each has earned you, your purchase history, pending, eligible and settled
+commission, and your latest wallet transactions.
 
 If money already withdrawn is later reversed, the amount is shown as recoverable and taken from
 future earnings. Earnings depend on real product sales under the current plan. No income is

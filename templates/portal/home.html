@@ -19,6 +19,15 @@
   </div>
 </div>
 
+{% if not member_record.activated_at %}
+<div class="alert alert-warning" role="status">
+  <strong>Your membership is not active yet.</strong>
+  {% if activation_minimum %}Order products worth ₹{{ activation_minimum|floatformat:"-2" }} or more to activate it. Until then you earn nothing, and you are not counted in your sponsor's team earnings.
+  <a class="btn btn-sm btn-primary" href="{% url 'catalog:plp' %}">Visit the store</a>
+  {% else %}Our team will activate your membership.{% endif %}
+</div>
+{% endif %}
+
 {% if not member_record.email_verified_at %}
 <div class="alert alert-warning">
   Verify your email address to unlock withdrawals.
@@ -69,6 +78,8 @@
   <section class="panel">
     <div class="panel__head"><h2>Earnings to date</h2><a href="{% url 'portal:earnings' %}">Details</a></div>
     <dl class="definition">
+      <dt>Joining bonus</dt><dd>{{ earnings.joining_bonus|inr }}</dd>
+      <dt>Pair income</dt><dd>{{ earnings.pair_commission|inr }}</dd>
       <dt>Referral</dt><dd>{{ earnings.referral_commission|inr }}</dd>
       <dt>Binary</dt><dd>{{ earnings.binary_commission|inr }}</dd>
       <dt>Row rewards</dt><dd>{{ earnings.row_reward|inr }}</dd>

@@ -43,16 +43,17 @@ run the commands again. Nothing else is touched.
 - A binary tree of members with their pictures, short names for members and full names for staff.
 - Sponsors and placements that follow the same rules as production, including spill-over.
 - About 170 paid orders moving through confirmed, shipped and delivered, with delivery addresses.
-- Referral commissions to three levels, binary matching income, and row rewards, each in a
-  member's wallet, either still pending (a three-day hold) or released.
+- Joining bonuses (₹100 when a referred member buys their first starter kit), weekly pair income
+  (₹100 per pair, paid on Mondays) and repurchase level income (5 / 4 / 3 / 2 / 1 percent over five
+  levels, settled monthly), each in a member's wallet, either still pending or released.
 - Identity checks (some approved, some rejected, some waiting), approved bank accounts, and
   withdrawals at different stages with reference numbers and receipts.
 - Support requests with replies, and the full audit trail.
 
 ## What is real and what is invented
 
-**Calculated by the platform, from the invented activity:** every commission, matching amount,
-row reward, wallet balance, withdrawal fee and tax, the ledger and its reconciliation. The seeder
+**Calculated by the platform, from the invented activity:** every commission, pair count,
+wallet balance, withdrawal fee and tax, the ledger and its reconciliation. The seeder
 does not write money; it signs members up, places orders and confirms payments through the same
 services production uses, with the clock set back so each event falls on its own day.
 
@@ -60,8 +61,8 @@ services production uses, with the clock set back so each event falls on its own
 their drawn portraits (no real person's photograph is used), the payments, bank accounts, identity
 documents (labelled "sample"), settlement references (prefixed `DEMO`), and the plan itself.
 
-**The plan is not a recommendation.** Its rates (referral 10 / 5 / 3 percent, binary 10 percent of matched
-volume, daily cap, row rewards, a 2 percent withholding) are placeholders so the screens have
+**The plan is not a recommendation.** Its rates (joining ₹100, pairs ₹100 with 50 a week, repurchase 5 / 4 / 3 / 2 / 1 percent,
+a 2 percent withholding) are placeholders so the screens have
 something to show. Its legal reference reads "DEMO-ONLY". Real rates need your own legal and tax
 advice before any real plan is activated.
 

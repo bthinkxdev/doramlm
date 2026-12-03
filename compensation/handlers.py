@@ -1,6 +1,6 @@
 """Outbox subscribers for the compensation engine."""
 
-from compensation.services import orders, rows
+from compensation.services import orders, pairs, rows
 from events.services import subscribe
 from members.models import Member
 
@@ -10,23 +10,17 @@ def on_order_paid(payload: dict) -> None:
     orders.process_paid_order(payload["order_id"])
 
 
-@subscribe("order.refunded")
-def on_order_refunded(payload: dict) -> None:
-    orders.process_reversal(payload["order_id"], f"refund:{payload['refund_id']}")
-
-
-@subscribe("order.cancelled")
-def on_order_cancelled(payload: dict) -> None:
-    orders.process_reversal(payload["order_id"], f"cancel:{payload['order_id']}")
-
-
 @subscribe("member.placed")
 def on_member_placed(payload: dict) -> None:
+    member = Member.objects.filter(pk=payload["member_id"], activated_at__isnull=False).first()
+    if member is not None:
+        pairs.record_activation(member)  # activated by a purchase before they had a place in the tree
     rows.evaluate_after_change(payload["member_id"])
 
 
 @subscribe("member.moved")
 def on_member_moved(payload: dict) -> None:
+    pairs.recount(payload["member_ids"])
     for member in Member.objects.filter(pk__in=payload["member_ids"]).order_by("pk"):
         rows.evaluate_member(member)
 

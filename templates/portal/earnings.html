@@ -13,6 +13,8 @@
     <div><label class="form-label" for="kind">Type</label>
       <select class="form-select" id="kind" name="kind" data-autosubmit>
         <option value="">All earnings</option>
+        <option value="joining" {% if kind == 'joining' %}selected{% endif %}>Joining bonus</option>
+        <option value="pair" {% if kind == 'pair' %}selected{% endif %}>Pair income</option>
         <option value="referral" {% if kind == 'referral' %}selected{% endif %}>Referral</option>
         <option value="binary" {% if kind == 'binary' %}selected{% endif %}>Binary</option>
         <option value="row" {% if kind == 'row' %}selected{% endif %}>Row reward</option>
@@ -26,7 +28,7 @@
       <tr>
         <td data-label="Date">{{ c.created_at|date:"d M Y" }}</td>
         <td data-label="Earning">{{ c.get_kind_display }}{% if c.level %}, level {{ c.level }}{% endif %}{% if c.order %}<br><span class="muted">Order {{ c.order.order_number }}</span>{% endif %}</td>
-        <td data-label="Calculation">{% if c.rate_bps %}{{ c.rate_bps|percent_of_bps }} of {{ c.base_paise|inr }}{% else %}Fixed row reward{% endif %}<br><span class="muted">{{ c.version }}</span></td>
+        <td data-label="Calculation">{% if c.pair_settlement %}{{ c.pair_settlement.pairs }} pair{{ c.pair_settlement.pairs|pluralize }} paid for the week of {{ c.pair_settlement.monday|date:"d M Y" }}{% elif c.source_member %}Fixed bonus: {{ c.source_member.member_id }} was activated{% elif c.rate_bps %}{{ c.rate_bps|percent_of_bps }} of {{ c.base_paise|inr }}{% else %}Fixed row reward{% endif %}<br><span class="muted">{{ c.version }}</span></td>
         <td data-label="Amount" class="num">{{ c.amount_paise|inr }}</td>
         <td data-label="Reversed" class="num">{% if c.reversed_paise %}{{ c.reversed_paise|inr }}{% else %}—{% endif %}</td>
         <td data-label="Status"><span class="pill {% if c.status == 'released' %}pill--ok{% elif c.status == 'pending' %}pill--wait{% else %}pill--bad{% endif %}">{{ c.get_status_display }}</span>{% if c.status == 'pending' %}<br><span class="muted">from {{ c.available_at|date:"d M" }}</span>{% endif %}</td>

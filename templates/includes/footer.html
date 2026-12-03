@@ -38,7 +38,7 @@
         <a href="{% url 'core:privacy-policy' %}">{% trans "Privacy Policy" %}</a>
         <a href="{% url 'core:shipping-policy' %}">{% trans "Shipping Policy" %}</a>
         <a href="{% url 'core:terms-of-service' %}">{% trans "Terms of Service" %}</a>
-        <a href="{% url 'core:refund-policy' %}">{% trans "Refund Policy" %}</a>
+        <a href="{% url 'core:refund-policy' %}">{% trans "No Returns / Refunds" %}</a>
         <a href="{% url 'core:contact-us' %}">{% trans "Support" %}</a>
         {% if site_settings.grievance_officer_name %}<a href="{% url 'core:contact-us' %}#grievance">{% trans "Grievance officer" %}</a>{% endif %}
         {% for p in cms_pages %}

@@ -16,7 +16,7 @@ ADMIN_PAGES = [
     "product-compensation", "commissions", "commission-export", "wallets", "reconciliation", "token-policy",
     "payout-list", "payout-export", "payout-settings", "ticket-list", "audit-log", "system-events", "staff-list",
     "order-list", "product-list", "category-list", "coupon-list", "customer-list", "settings", "payment-list", "store-home",
-    "return-list", "reports", "heroslide-list", "homepagesection-list", "blogpost-list", "page-list", "faq-list",
+    "reports", "heroslide-list", "homepagesection-list", "blogpost-list", "page-list", "faq-list",
 ]
 PORTAL_PAGES = [
     "home", "network", "network-export", "tree", "rows", "earnings", "earnings-export", "wallet", "payouts",
@@ -99,10 +99,10 @@ class PageSmokeTests(TestCase):
     def test_a_member_who_never_shopped_can_open_every_shopping_page(self):
         newcomer = f.register(self.root)
         self.client.force_login(newcomer.user)
-        for name in ("orders:list", "accounts:dashboard", "accounts:edit-profile", "accounts:wishlist", "cart:page", "returns:list"):
+        for name in ("orders:list", "accounts:dashboard", "accounts:edit-profile", "accounts:wishlist", "cart:page"):
             with self.subTest(page=name):
                 response = self.client.get(reverse(name))
-                self.assertIn(response.status_code, (200, 302, 404 if name == "returns:list" else 200), name)
+                self.assertIn(response.status_code, (200, 302), name)
 
     def test_public_pages(self):
         for name in PUBLIC_PAGES:

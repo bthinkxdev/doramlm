@@ -256,7 +256,7 @@ class PaymentIntegrityTests(TestCase):
         f.drain()
         order.refresh_from_db()
         self.assertEqual(order.payment_state, "refunded")
-        self.assertEqual(Commission.objects.get().reversed_paise, 5_000)
+        self.assertEqual(Commission.objects.get().reversed_paise, 0)  # income is final: a refund takes none of it back
 
     def test_retry_after_timeout_adopts_the_existing_provider_refund(self):
         order = f.paid_order(self.buyer, self.item)

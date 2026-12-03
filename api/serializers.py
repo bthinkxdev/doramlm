@@ -133,6 +133,7 @@ def commission(item) -> dict:
         "id": item.pk,
         "kind": item.kind,
         "level": item.level,
+        "pairs": item.pair_settlement.pairs if item.pair_settlement_id else None,
         "order_number": item.order.order_number if item.order else None,
         "base": money(item.base_paise),
         "rate_percent": item.rate_bps / 100,

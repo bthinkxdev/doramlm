@@ -16,7 +16,7 @@ from api.pagination import BoundedPagination
 from api.permissions import IsMember, admin_permission
 from audit.models import AuditLog
 from catalog.models import Product
-from compensation.models import RowEntitlement, RowProgress
+from compensation.models import CommissionKind, RowEntitlement, RowProgress
 from compensation.selectors import active_version, commissions_for
 from core.exceptions import BusinessError
 from core.params import to_int
@@ -303,7 +303,7 @@ def row_progress(request):
 def commission_list(request):
     queryset = commissions_for(request.member)
     kind = request.query_params.get("kind")
-    if kind in ("referral", "binary", "row"):
+    if kind in CommissionKind.values:
         queryset = queryset.filter(kind=kind)
     return paginated(request, queryset, s.commission)
 

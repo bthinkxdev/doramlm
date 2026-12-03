@@ -61,6 +61,7 @@ def _summary_pairs(data: dict) -> list[tuple[str, object]]:
         "orders_paid": "Paid orders", "sales_revenue_paise": "Sales received", "refunds_count": "Refunds", "refunds_paise": "Refunded",
         "eligible_volume_paise": "Eligible business volume", "referral_commissions_paise": "Referral commissions (net)",
         "binary_commissions_paise": "Binary commissions (net)", "row_rewards_paise": "Cash row rewards (net)",
+        "joining_bonuses_paise": "Joining bonuses (net)", "pair_income_paise": "Pair income (net)",
         "liability_pending_paise": "Pending earnings owed", "liability_available_paise": "Available wallet liability",
         "liability_reserved_paise": "Reserved for withdrawals", "recoverable_paise": "Recoverable from members",
         "token_liability_units": "Tokens outstanding", "withdrawals_open": "Open withdrawals", "withdrawals_open_paise": "Open withdrawal value",

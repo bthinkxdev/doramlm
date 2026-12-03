@@ -1,4 +1,5 @@
 {% extends "portal/base.html" %}
+{% load money %}
 
 {% block title %}My referrals{% endblock %}
 
@@ -6,5 +7,26 @@
 <div class="page-title">
   <h1>My referrals</h1>
 </div>
+
+<section class="grid grid--3" aria-label="Your referral income">
+  <div class="panel">
+    <p class="eyebrow">Joining bonus</p>
+    <div class="stat">{{ joining.earned_paise|inr }}</div>
+    <span class="muted">{% if plan and plan.joining_enabled %}{{ plan.joining_bonus_paise|inr }} each time someone you referred is activated by an order of ₹{{ activation_minimum|floatformat:"-2" }} or more; paid at once. {{ joining.count }} so far.{% else %}Not being paid at the moment.{% endif %}</span>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Repurchase commission</p>
+    <div class="stat">{{ repurchase.earned_paise|inr }}</div>
+    <span class="muted">
+      {% if plan and plan.referral_enabled %}On your team's {% if plan.referral_repurchase_only %}second and later purchases{% else %}purchases{% endif %}, down to five levels.{% if plan.referral_settlement == 'monthly' %} Paid on the 1st of the next month.{% endif %}
+      {% else %}Not being paid at the moment.{% endif %}
+    </span>
+  </div>
+  <div class="panel">
+    <p class="eyebrow">Waiting to be paid</p>
+    <div class="stat">{{ repurchase.held_paise|inr }}</div>
+    <span class="muted">{% if repurchase.next_payout %}Next payment {{ repurchase.next_payout|date:"d M Y" }}.{% else %}Nothing waiting.{% endif %}</span>
+  </div>
+</section>
 {% include "portal/_referral_levels.html" with show_summary=True own=True %}
 {% endblock %}

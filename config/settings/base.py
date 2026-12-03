@@ -210,6 +210,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "compensation.tasks.run_binary_matching",
         "schedule": crontab(hour=1, minute=0),
     },
+    # Pays each Monday's pair income. Running it daily is harmless and repairs a missed run.
+    "pair-settlement": {
+        "task": "compensation.tasks.run_pair_settlement",
+        "schedule": crontab(hour=0, minute=20),
+    },
     "expire-tokens": {"task": "tokens.tasks.expire_tokens", "schedule": crontab(hour=1, minute=30)},
     "reconcile-payments": {
         "task": "payments.tasks.reconcile_pending_payments",

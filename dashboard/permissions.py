@@ -2,7 +2,7 @@
 
 PERMISSIONS: dict[str, str] = {
     "store_manage": "Manage products, content and marketing",
-    "orders_manage": "Manage orders, fulfilment and returns",
+    "orders_manage": "Manage orders and fulfilment",
     "refunds_create": "Create and record refunds",
     "payments_view": "View payments and webhooks",
     "customers_view": "View customers and enquiries",

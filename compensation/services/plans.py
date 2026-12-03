@@ -143,8 +143,18 @@ def replace_rules(version: PlanVersion, *, referral=None, rows=None, actor, requ
 
 def validation_problems(version: PlanVersion) -> list[str]:
     problems: list[str] = []
-    if not (version.referral_enabled or version.binary_enabled or version.rows_enabled):
+    if not (
+        version.referral_enabled
+        or version.binary_enabled
+        or version.rows_enabled
+        or version.joining_enabled
+        or version.pair_enabled
+    ):
         problems.append("Enable at least one earning type.")
+    if version.joining_enabled and version.joining_bonus_paise <= 0:
+        problems.append("Set the joining bonus amount.")
+    if version.pair_enabled and version.pair_rate_paise <= 0:
+        problems.append("Set the amount paid for each pair.")
     if version.referral_enabled:
         rules = list(version.referral_rules.all())
         general = {r.level: r.rate_bps for r in rules if r.category_id is None}

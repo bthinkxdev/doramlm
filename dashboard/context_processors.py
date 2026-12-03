@@ -5,12 +5,11 @@ from __future__ import annotations
 from django.http import HttpRequest
 
 from notifications.models import Notification
-from returns.models import ReturnRequest, ReturnStatus
 
 # Screens that belong to the "Online store" menu group, which opens when one of them is shown.
 STORE_SECTIONS = frozenset(
     {
-        "store", "orders", "returns", "payments", "reports", "products", "categories", "brands",
+        "store", "orders", "payments", "reports", "products", "categories", "brands",
         "size_charts", "reviews", "customers", "inquiries", "coupons", "flashsales", "newsletter",
         "homepage", "heroslides", "blog", "pages", "faqs",
     }
@@ -38,5 +37,4 @@ def dashboard_chrome(request: HttpRequest) -> dict:
         "store_sections": STORE_SECTIONS,
         "dashboard_notifications": notifications,
         "dashboard_unread_count": unread_count,
-        "pending_returns_count": ReturnRequest.objects.filter(status=ReturnStatus.REQUESTED).count(),
     }

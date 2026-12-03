@@ -85,6 +85,8 @@ def platform_summary(start: date | None = None, end: date | None = None) -> dict
         "referral_commissions_paise": by_kind.get("referral", 0),
         "binary_commissions_paise": by_kind.get("binary", 0),
         "row_rewards_paise": by_kind.get("row", 0),
+        "joining_bonuses_paise": by_kind.get("joining", 0),
+        "pair_income_paise": by_kind.get("pair", 0),
         "liability_pending_paise": wallet["member_pending"],
         "liability_available_paise": wallet["member_available"],
         "liability_reserved_paise": wallet["member_reserved"],

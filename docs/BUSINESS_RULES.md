@@ -10,8 +10,11 @@ approved plan version is active.
   agreement. Email and Indian mobile number must be unique among members.
 * Buying never creates a membership. A signed-in shopper may choose to join. Staff accounts cannot
   join, except the Super Admin as the single root member.
-* **Activated** is set by an administrator, or automatically when personal volume reaches the
-  plan's threshold. **Status** (active, suspended, terminated and so on) needs a recorded reason.
+* **Activated** is set by an administrator, automatically by the member's first paid order of at
+  least the shop's minimum purchase (Settings, default ₹1,000: merchandise after discounts, delivery
+  excluded, one order, never added together), or when personal volume reaches the plan's threshold.
+  Until then a member is registered but inactive: they earn nothing and do not count in anyone's
+  pairs. Activation never needs a compensation plan; the incomes below do. **Status** (active, suspended, terminated and so on) needs a recorded reason.
   A terminated membership cannot be reopened.
 * Identity documents are reviewed by staff, never by the member concerned. Only the last four
   digits of an Aadhaar number are stored.
@@ -52,6 +55,34 @@ moment. If none is active it earns nothing, permanently.
 * Rates may differ by category. Amounts are rounded down. A ceiling on all levels together and an
   optional cap per sponsor per order apply.
 
+## Joining bonus
+
+When a member's first qualifying order activates them, their sponsor receives the plan's flat
+bonus, available at once. It is paid once per referred member, only to a sponsor who qualifies at
+that moment, and not at all for staff activation. Income is final: it is never reversed.
+
+## Repurchase referral commission
+
+A plan can restrict referral commission to **repurchases**: the member's second and later paid
+orders. It is the order of purchases that counts, not activation, so a first order below the
+activation minimum is still a first purchase and the order after it is a repurchase. Orders since
+cancelled or fully refunded do not count as an earlier purchase (a payment error can still be refunded). Retail customers are not members,
+so their orders earn nothing under this rule. The percentage depends on how many sponsor levels the
+buyer is below the earner (level 1 nearest). By default every product qualifies (a per-product
+switch turns one off), and an optional minimum order value for repurchases is set in the shop
+settings (0 = none). A plan may settle it on exactly the 1st of the next month; holding days then
+do not apply.
+
+## Pair income
+
+Row *n* of a member is the positions exactly *n* levels below them. An activated person on the left
+and an activated person on the right in the **same row** make a pair; the pairs of a row are the
+smaller of the two counts, and a member's pairs are the sum over rows. Only members activated by a
+qualifying purchase count; one activated by staff without a purchase does not. There is no time limit. Each
+Monday a qualifying member is paid the plan's amount for every pair completed before that Monday,
+up to the weekly cap; the rest carry over. Pairs formed while no plan paid pairs are never paid.
+Pairs are final: refunding or cancelling the order that activated a member does not cancel them.
+
 ## Binary matching
 
 * A paid order adds its business volume to the correct leg of every placement ancestor.
@@ -72,18 +103,15 @@ activation, identity verification or sales.
 `pending` for the holding period, then `released` to the available wallet. A suspended member's
 earnings stay pending. Staff can run release and matching manually; both are safe to repeat.
 
-## Refunds and cancellations
 
-Only a **processed** refund or the cancellation of a paid order changes anything:
+## No returns, no refunds, income is final
 
-* Referral commission is reversed in proportion to the refunded commissionable amount (exact lines
-  for item refunds).
-* Binary volume is removed; matches that used it are undone proportionally and their commission
-  reversed.
-* Personal volume is reduced; rows are re-evaluated and rewards kept or reversed per plan.
-* Redeemed tokens return in proportion.
-* If money already left the wallet, the shortfall is recorded as **recoverable** and taken from the
-  next released earnings. The wallet never goes negative.
+All sales are final: the shop has no customer returns, replacements, refunds or cancellations of
+paid orders (the policy pages say so). Joining, pair, repurchase and every other earning is final once
+earned and is never reversed because of a refund or cancellation. The only refunds are for payment
+errors, such as a duplicate charge or money taken for an order that was not confirmed; staff issue
+them from the order's **Payments and refunds** screen, and they change no earnings. A refund can never
+exceed the money captured.
 
 ## Cash wallet
 

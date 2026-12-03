@@ -1,5 +1,5 @@
 {% extends "portal/base.html" %}
-{% load avatars %}
+{% load avatars money %}
 
 {% block title %}Account{% endblock %}
 
@@ -60,6 +60,110 @@
     {% endif %}
   </section>
 </div>
+
+<div class="grid grid--2">
+  <section class="panel">
+    <div class="panel__head"><h2>Purchases</h2><a href="{% url 'orders:list' %}">My orders</a></div>
+    <dl class="definition">
+      <dt>Membership</dt><dd>{% if member_record.activated_at %}<span class="pill pill--ok">Activated {{ member_record.activated_at|date:"d M Y" }}</span>{% else %}<span class="pill pill--wait">Not activated</span>{% endif %}</dd>
+      {% if purchases.activation_order %}<dt>Activated by</dt><dd>Order {{ purchases.activation_order.order_number }}, {{ purchases.activation_paise|inr }}</dd>{% endif %}
+      {% if not member_record.activated_at and activation_minimum %}<dt>To activate</dt><dd>One order of ₹{{ activation_minimum|floatformat:"-2" }} or more, after discounts and without delivery</dd>{% endif %}
+      <dt>Orders paid</dt><dd>{{ purchases.count }}</dd>
+      <dt>Total purchases</dt><dd>₹{{ purchases.spent|floatformat:2 }}</dd>
+      <dt>Last order</dt><dd>{{ purchases.last_paid_at|date:"d M Y"|default:"—" }}</dd>
+    </dl>
+  </section>
+  <section class="panel">
+    <div class="panel__head"><h2>Earnings</h2><a href="{% url 'portal:earnings' %}">Details</a></div>
+    <dl class="definition">
+      <dt>Joining bonus</dt><dd>{{ earnings.joining_bonus|inr }}{% if joining.count %} · {{ joining.count }} member{{ joining.count|pluralize }}{% endif %}</dd>
+      <dt>Pair income</dt><dd>{{ earnings.pair_commission|inr }} · <a href="{% url 'portal:pairs' %}">{{ pairs.pairs }} pair{{ pairs.pairs|pluralize }}</a>{% if pairs.waiting_pairs %}, {{ pairs.waiting_pairs }} waiting for Monday{% endif %}</dd>
+      <dt>Repurchase referral</dt><dd>{{ repurchase.earned_paise|inr }}{% if repurchase.held_paise %} · {{ repurchase.held_paise|inr }} due {{ repurchase.next_payout|date:"d M" }}{% endif %}</dd>
+      <dt>Total earned</dt><dd><strong>{{ cash.total_earned|inr }}</strong></dd>
+      <dt>Withdrawn</dt><dd>{{ cash.total_withdrawn|inr }}</dd>
+      <dt>Available now</dt><dd>{{ cash.available|inr }}</dd>
+    </dl>
+  </section>
+</div>
+
+<div class="grid grid--2">
+  <section class="panel">
+    <div class="panel__head"><h2>Binary team</h2><a href="{% url 'portal:tree' %}">Open tree</a></div>
+    <table class="records">
+      <thead><tr><th>Side</th><th class="num">Members</th><th class="num">Activated</th></tr></thead>
+      <tbody>
+        <tr><td data-label="Side">Left</td><td data-label="Members" class="num">{{ team.left }}</td><td data-label="Activated" class="num">{{ team.left_activated }}</td></tr>
+        <tr><td data-label="Side">Right</td><td data-label="Members" class="num">{{ team.right }}</td><td data-label="Activated" class="num">{{ team.right_activated }}</td></tr>
+      </tbody>
+    </table>
+    <p class="muted mt-2 mb-0">Only activated members form pairs. {{ pairs.pairs }} pair{{ pairs.pairs|pluralize }} formed so far.</p>
+  </section>
+  <section class="panel">
+    <div class="panel__head"><h2>Commission status</h2><a href="{% url 'portal:earnings' %}">All earnings</a></div>
+    <dl class="definition">
+      <dt>Pending</dt><dd>{{ income_status.pending_paise|inr }} <span class="muted">held until its pay date</span></dd>
+      <dt>Eligible</dt><dd>{{ income_status.eligible_paise|inr }} <span class="muted">pairs formed, paid next Monday</span></dd>
+      <dt>Settled</dt><dd>{{ income_status.settled_paise|inr }} <span class="muted">in your wallet</span></dd>
+    </dl>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel__head"><h2>Referral levels and repurchase commission</h2><a href="{% url 'portal:referrals' %}">Referrals</a></div>
+  <table class="records">
+    <thead><tr><th>Level</th><th class="num">Rate</th><th class="num">Members</th><th class="num">Activated</th><th class="num">Repurchase commission</th><th class="num">Still held</th></tr></thead>
+    <tbody>
+      {% for tab in levels %}
+      <tr>
+        <td data-label="Level">{{ tab.label }}</td>
+        <td data-label="Rate" class="num">{% if tab.rate_bps %}{{ tab.rate_bps|percent_of_bps }}{% else %}—{% endif %}</td>
+        <td data-label="Members" class="num">{{ tab.people }}</td>
+        <td data-label="Activated" class="num">{{ tab.activated }}</td>
+        <td data-label="Repurchase commission" class="num">{{ tab.earned|inr }}</td>
+        <td data-label="Still held" class="num">{{ tab.held|inr }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <div class="panel__head"><h2>Purchase history</h2><a href="{% url 'orders:list' %}">All orders</a></div>
+  {% if purchases.history %}
+  <table class="records">
+    <thead><tr><th>Order</th><th>Paid</th><th>Status</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      {% for order in purchases.history %}
+      <tr>
+        <td data-label="Order"><a href="{% url 'orders:detail' order.pk %}">{{ order.order_number }}</a></td>
+        <td data-label="Paid">{{ order.paid_at|date:"d M Y" }}</td>
+        <td data-label="Status">{{ order.get_order_status_display }}</td>
+        <td data-label="Total" class="num">₹{{ order.total_amount|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">No purchases yet.</div>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel__head"><h2>Wallet transactions</h2><a href="{% url 'portal:wallet' %}">Wallet</a></div>
+  {% if transactions %}
+  <table class="records">
+    <thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th class="num">Balance after</th></tr></thead>
+    <tbody>
+      {% for line in transactions %}
+      <tr>
+        <td data-label="Date">{{ line.entry.created_at|date:"d M Y, H:i" }}</td>
+        <td data-label="Description">{{ line.entry.description }}</td>
+        <td data-label="Amount" class="num">{% if line.direction == 'C' %}+{% else %}−{% endif %}{{ line.amount_paise|inr }}</td>
+        <td data-label="Balance after" class="num">{{ line.balance_after_paise|inr }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">No cash transactions yet.</div>{% endif %}
+</section>
 
 <section class="panel">
   <div class="panel__head"><h2>More</h2></div>

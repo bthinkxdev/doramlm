@@ -53,14 +53,16 @@ def snapshot_order(order, *, attribution: tuple[Member, str] | None) -> None:
         share = -(-discount * line_gross // subtotal) if subtotal else 0
         net = max(line_gross - share, 0)
         config = configs.get(item.product_id)
-        referral = bool(config and config.referral_eligible)
+        # A product with no settings earns referral commission on its whole price; volume needs settings.
+        referral = config.referral_eligible if config else True
+        commissionable_bps = config.commissionable_bps if config else 10_000
         binary = bool(config and config.binary_eligible)
         OrderLineCompensation.objects.create(
             order_item=item,
             quantity=item.quantity,
             net_paise=net,
             referral_eligible=referral,
-            commissionable_paise=apply_bps(net, config.commissionable_bps) if referral else 0,
+            commissionable_paise=apply_bps(net, commissionable_bps) if referral else 0,
             binary_eligible=binary,
             bv_paise=prorate(config.bv_paise * item.quantity, net, line_gross) if binary else 0,
             pv=prorate(config.pv * item.quantity, net, line_gross) if config else 0,

@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.db import transaction
 from django.utils import timezone
 
-from compensation.models import Commission, CommissionKind, CommissionReversal, CommissionStatus
+from compensation.models import (
+    Commission,
+    CommissionKind,
+    CommissionReversal,
+    CommissionStatus,
+    PlanVersion,
+    ReferralSettlement,
+)
 from events.services import publish
 from ledger import services as ledger
 from ledger.models import AccountKind, EntryType
@@ -16,6 +23,8 @@ _ENTRY_TYPE = {
     CommissionKind.REFERRAL: EntryType.REFERRAL_COMMISSION,
     CommissionKind.BINARY: EntryType.BINARY_COMMISSION,
     CommissionKind.ROW: EntryType.ROW_REWARD,
+    CommissionKind.JOINING: EntryType.JOINING_BONUS,
+    CommissionKind.PAIR: EntryType.PAIR_COMMISSION,
 }
 
 
@@ -23,9 +32,30 @@ def _expense_kind(kind: str) -> str:
     return AccountKind.REWARD_EXPENSE if kind == CommissionKind.ROW else AccountKind.COMMISSION_EXPENSE
 
 
+def first_of_next_month(now: datetime) -> datetime:
+    """Midnight, local time, that starts the month after ``now``."""
+    local = timezone.localtime(now)
+    year, month = (local.year + 1, 1) if local.month == 12 else (local.year, local.month + 1)
+    return timezone.make_aware(datetime(year, month, 1))
+
+
+def referral_available_at(version: PlanVersion, now: datetime) -> datetime:
+    """A monthly plan pays on the 1st of the next month, exactly; otherwise the holding days apply."""
+    if version.referral_settlement == ReferralSettlement.MONTHLY:
+        return first_of_next_month(now)
+    return now + timedelta(days=version.commission_holding_days)
+
+
 @transaction.atomic
-def create_earning(*, kind, beneficiary, version, amount_paise, key, description, source, **fields) -> Commission:
-    """Book the ledger credit and the calculation record together."""
+def create_earning(
+    *, kind, beneficiary, version, amount_paise, key, description, source, available_at=None, **fields
+) -> Commission:
+    """
+    Book the ledger credit and the calculation record together.
+
+    ``available_at`` is when the earning may reach the available balance; without it the plan's
+    holding days apply.
+    """
     entry = ledger.credit_pending(
         beneficiary,
         amount_paise,
@@ -41,7 +71,7 @@ def create_earning(*, kind, beneficiary, version, amount_paise, key, description
         beneficiary=beneficiary,
         version=version,
         amount_paise=amount_paise,
-        available_at=timezone.now() + timedelta(days=version.commission_holding_days),
+        available_at=available_at or timezone.now() + timedelta(days=version.commission_holding_days),
         journal_entry=entry,
         **fields,
     )

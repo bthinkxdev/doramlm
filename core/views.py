@@ -150,8 +150,8 @@ def refund_policy_view(request: HttpRequest) -> HttpResponse:
     """Render the static Refund Policy page."""
     context = seo_context(
         request=request,
-        title=titled(_("Refund Policy")),
-        description=_("Our return and refund policy."),
+        title=titled(_("No Returns and No Refunds")),
+        description=_("All sales are final: no returns, refunds or cancellations."),
     )
     return render(request, "core/refund_policy.html", context)
 

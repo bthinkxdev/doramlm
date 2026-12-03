@@ -15,10 +15,19 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET
 
-from compensation.models import RowEntitlement, RowEvent, RowProgress
-from compensation.selectors import active_version, commissions_for
+from compensation.models import CommissionKind, RowEntitlement, RowEvent, RowProgress
+from compensation.selectors import (
+    active_version,
+    commissions_for,
+    joining_summary,
+    pair_summary,
+    commission_status,
+    purchase_summary,
+    repurchase_summary,
+)
 from core.csv_export import csv_response
 from core.money import from_paise
+from core.services import get_site_settings
 from ledger import selectors as cash
 from ledger.models import EntryType
 from members import services as members
@@ -68,6 +77,21 @@ def referral_link(member: Member) -> str:
     return settings.SITE_URL + reverse("referral", args=[member.referral_code])
 
 
+def _income(member) -> dict:
+    """Everything the member's pages show about activation, purchases and the three kinds of income."""
+    version = active_version()
+    return {
+        "activation_minimum": get_site_settings().member_activation_min_amount,
+        "purchases": purchase_summary(member),
+        "cash": cash.wallet_summary(member),
+        "earnings": cash.earnings_by_type(member),
+        "pairs": pair_summary(member, version),
+        "joining": joining_summary(member),
+        "repurchase": repurchase_summary(member),
+        "plan": version,
+    }
+
+
 def _rows(member) -> tuple:
     version = active_version()
     if version is None or not version.rows_enabled:
@@ -111,6 +135,7 @@ def home(request, member):
         {
             "member_record": member,
             "referral_link": referral_link(member),
+            "activation_minimum": get_site_settings().member_activation_min_amount,
             "cash": cash.wallet_summary(member),
             "earnings": cash.earnings_by_type(member),
             "tokens": token_selectors.summary(member),
@@ -178,7 +203,19 @@ def referrals(request, member):
     data = referral_levels.build(
         member, referral_levels.parse_level(request.GET.get("level", "")), page_number=request.GET.get("page")
     )
-    return _render(request, "referrals", "referrals", {"ref": data})
+    income = _income(member)
+    return _render(
+        request,
+        "referrals",
+        "referrals",
+        {
+            "ref": data,
+            "joining": income["joining"],
+            "repurchase": income["repurchase"],
+            "plan": income["plan"],
+            "activation_minimum": income["activation_minimum"],
+        },
+    )
 
 
 @member_page
@@ -218,7 +255,7 @@ def rows_view(request, member):
 def earnings(request, member):
     kind = request.GET.get("kind", "")
     queryset = commissions_for(member)
-    if kind in ("referral", "binary", "row"):
+    if kind in CommissionKind.values:
         queryset = queryset.filter(kind=kind)
     by_type = cash.earnings_by_type(member)
     totals = [(EntryType(key).label, value) for key, value in by_type.items()]
@@ -282,6 +319,13 @@ def payout_history(request, member):
 
 @member_page
 @require_GET
+def pairs(request, member):
+    """Pair income: people counted on each side in every row, and what is paid and waiting."""
+    return _render(request, "pairs", "pairs", {"member_record": member, **_income(member)})
+
+
+@member_page
+@require_GET
 def profile(request, member):
     return _render(
         request,
@@ -292,6 +336,11 @@ def profile(request, member):
             "document_types": KycDocumentType.choices,
             "last_kyc": member.kyc_submissions.first(),
             "sponsor": member.sponsor_node.sponsor,
+            "team": network.team_counts(member),
+            "levels": referral_levels.build(member, 1, page_size=1)["tabs"],
+            "income_status": commission_status(member),
+            "transactions": cash.statement(member)[:8],
+            **_income(member),
         },
     )
 

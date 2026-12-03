@@ -23,7 +23,6 @@ from core.exceptions import BusinessError
 from ledger.selectors import reconcile, wallet_summary
 from members.services import activate, set_status
 from network import services as network
-from orders.services import transition_order_status
 from payments import refunds
 from tests_platform import factories as f
 from tokens.selectors import summary as token_summary
@@ -198,39 +197,14 @@ class ReferralTests(TestCase):
         )
         f.drain()
 
-    def test_partial_refunds_reverse_proportionally_and_exactly(self):
-        f.active_plan(self.admin, referral=RATES)
-        order = f.paid_order(self.buyer, self.item, quantity=1)
-        earnings.release_due()
-        nearest = self.chain[4]
-        self.refund(order, 33_333, "a")
-        self.assertEqual(wallet_summary(nearest)["available"], 5000 - 1666)
-        self.refund(order, 66_667, "b")
-        for commission in Commission.objects.filter(order=order):
-            self.assertEqual(commission.reversed_paise, commission.amount_paise)
-            self.assertEqual(commission.status, "reversed")
-        self.assertEqual(wallet_summary(nearest)["available"], 0)
-        orders.process_reversal(order.pk, "refund:replayed")
-        self.assertEqual(reconcile(), [])
-        order.refresh_from_db()
-        self.assertEqual((order.payment_state, order.order_status), ("refunded", "refunded"))
-
     def test_refund_cannot_exceed_captured(self):
         order = f.paid_order(self.buyer, self.item)
         self.refund(order, 60_000, "a")
         with self.assertRaises(BusinessError):
             self.refund(order, 50_000, "b")
 
-    def test_cancelling_a_paid_order_reverses_commission_without_deleting_it(self):
-        f.active_plan(self.admin, referral=RATES)
-        order = f.paid_order(self.buyer, self.item)
-        transition_order_status(order=order, new_status="cancelled", force=True)
-        f.drain()
-        self.assertEqual(Commission.objects.filter(order=order).count(), 5)
-        self.assertEqual(wallet_summary(self.chain[4])["pending"], 0)
-        self.assertEqual(reconcile(), [])
-
     def test_automatic_activation_from_personal_volume(self):
+        f.set_activation_minimum(0)  # the shop's minimum purchase would activate on the first order
         f.active_plan(self.admin, referral=RATES, activation_min_pv=200)
         member = f.register(self.root)
         f.paid_order(member, self.item)
@@ -299,23 +273,6 @@ class BinaryTests(TestCase):
         deep = f.register(self.left, activated=True)
         f.paid_order(deep, self.item)
         self.assertEqual(binary.run_matching(), 0)
-
-    def test_refund_after_matching_claws_back_and_restores_the_other_leg(self):
-        self.plan()
-        left_order = f.paid_order(self.left, self.item)
-        f.paid_order(self.right, self.item)
-        binary.run_matching()
-        for key, paise, remaining_commission, right_free in (("a", 40_000, 6_000, 40_000), ("b", 60_000, 0, 100_000)):
-            refunds.request_refund(
-                left_order, amount_paise=paise, reason="Returned", key=key, method="manual",
-                manual_reference="UTR1111", actor=self.admin,
-            )
-            f.drain()
-            commission = Commission.objects.get(kind="binary")
-            self.assertEqual(commission.amount_paise - commission.reversed_paise, remaining_commission)
-            self.assertEqual(self.account(), (0, right_free))
-            volume_is_consistent(self)
-        self.assertEqual(reconcile(), [])
 
     def test_volume_booked_blocks_placement_moves(self):
         self.plan()

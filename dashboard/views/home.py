@@ -19,7 +19,6 @@ from members.models import KycSubmission, Member
 from payouts.models import OPEN_STATUSES, BankAccount, PayoutRequest
 from reports.models import DailySalesReport
 from reports.selectors import get_admin_dashboard_summary, get_live_today_sales_report
-from returns.models import ReturnRequest, ReturnStatus
 from support.models import SupportTicket, TicketStatus
 
 # (permission, title, what it is for, URL name, icon)
@@ -40,7 +39,6 @@ def _waiting(held: set[str]) -> list[dict]:
         ("kyc_review", "Bank accounts to check", BankAccount.objects.filter(status="pending"), "dashboard:checks"),
         ("payouts_review", "Open withdrawals", PayoutRequest.objects.filter(status__in=OPEN_STATUSES), "dashboard:payout-list"),
         ("support_manage", "Support requests to answer", SupportTicket.objects.filter(status=TicketStatus.OPEN), "dashboard:ticket-list"),
-        ("orders_manage", "Return requests", ReturnRequest.objects.filter(status=ReturnStatus.REQUESTED), "dashboard:return-list"),
         ("system_manage", "Failed background work", OutboxEvent.objects.filter(status="dead"), "dashboard:system-events"),
     )
     items = [
@@ -60,7 +58,11 @@ def _network_figures() -> list[tuple[str, object]]:
         (
             "Commissions earned",
             format_inr(
-                data["referral_commissions_paise"] + data["binary_commissions_paise"] + data["row_rewards_paise"]
+                data["referral_commissions_paise"]
+                + data["binary_commissions_paise"]
+                + data["row_rewards_paise"]
+                + data["joining_bonuses_paise"]
+                + data["pair_income_paise"]
             ),
         ),
         ("Wallet balances owed", format_inr(data["liability_available_paise"] + data["liability_pending_paise"])),

@@ -1,0 +1,56 @@
+{% extends "portal/base.html" %}
+{% load money %}
+
+{% block title %}Pair income{% endblock %}
+
+{% block content %}
+<div class="page-title"><h1>Pair income</h1><a class="btn btn-outline-secondary" href="{% url 'portal:earnings' %}?kind=pair">Pair payments</a></div>
+
+{% if not member_record.activated_at %}
+<div class="alert alert-warning" role="status">Your membership is not active, so pairs are not paid to you yet. {% if activation_minimum %}Order products worth ₹{{ activation_minimum|floatformat:"-2" }} or more to activate it.{% endif %}</div>
+{% endif %}
+
+<p class="muted">
+  A pair is one activated person on your left and one on your right <strong>in the same row</strong>. Row 1 is the two
+  people directly under you, row 2 the next level down, and so on. People who are not activated, and people in
+  different rows, do not pair. There is no time limit: a person waits in their row until someone activates on the other side.
+</p>
+
+<div class="grid grid--4">
+  <div class="panel"><p class="eyebrow">Pairs formed</p><div class="stat">{{ pairs.pairs }}</div></div>
+  <div class="panel"><p class="eyebrow">Paid so far</p><div class="stat">{{ pairs.paid_paise|inr }}</div><span class="muted">{{ pairs.paid_pairs }} pair{{ pairs.paid_pairs|pluralize }}</span></div>
+  <div class="panel"><p class="eyebrow">Waiting for Monday</p><div class="stat">{{ pairs.waiting_paise|inr }}</div><span class="muted">{{ pairs.waiting_pairs }} pair{{ pairs.waiting_pairs|pluralize }}</span></div>
+  <div class="panel"><p class="eyebrow">Next payment</p><div class="stat">{{ pairs.next_monday|date:"d M" }}</div><span class="muted">Monday</span></div>
+</div>
+
+<section class="panel">
+  <div class="panel__head"><h2>How it is paid</h2></div>
+  {% if pairs.enabled %}
+  <p class="mb-0">{{ pairs.rate_paise|inr }} for each pair. Pairs completed before a Monday are paid to your available balance that Monday{% if pairs.cap %}, up to {{ pairs.cap }} pairs a week; any more carry over to the following Monday{% endif %}.</p>
+  {% else %}
+  <p class="mb-0 muted">Pair income is not being paid at the moment.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel__head"><h2>Row by row</h2><span class="muted">{{ pairs.left }} on your left · {{ pairs.right }} on your right, activated</span></div>
+  {% if pairs.rows %}
+  <table class="records">
+    <thead><tr><th>Row</th><th class="num">Left</th><th class="num">Right</th><th class="num">Pairs</th><th>Waiting for a partner</th></tr></thead>
+    <tbody>
+      {% for r in pairs.rows %}
+      <tr>
+        <td data-label="Row">{{ r.row }}</td>
+        <td data-label="Left" class="num">{{ r.left }}</td>
+        <td data-label="Right" class="num">{{ r.right }}</td>
+        <td data-label="Pairs" class="num"><strong>{{ r.pairs }}</strong></td>
+        <td data-label="Waiting for a partner">{% if r.alone %}{{ r.alone }} on the {{ r.alone_side }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Nobody under you has been activated yet. Share your link: every person who joins and orders enough to activate is counted here.</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -52,6 +52,8 @@ class EntryType(models.TextChoices):
     REFERRAL_COMMISSION = "referral_commission", "Referral commission"
     BINARY_COMMISSION = "binary_commission", "Binary commission"
     ROW_REWARD = "row_reward", "Row reward"
+    JOINING_BONUS = "joining_bonus", "Joining bonus"
+    PAIR_COMMISSION = "pair_commission", "Pair income"
     RELEASE = "release", "Pending earnings released"
     REVERSAL = "reversal", "Earning reversed"
     PAYOUT_RESERVE = "payout_reserve", "Withdrawal reserved"
@@ -60,7 +62,13 @@ class EntryType(models.TextChoices):
     ADJUSTMENT = "adjustment", "Manual adjustment"
 
 
-EARNING_TYPES = (EntryType.REFERRAL_COMMISSION, EntryType.BINARY_COMMISSION, EntryType.ROW_REWARD)
+EARNING_TYPES = (
+    EntryType.REFERRAL_COMMISSION,
+    EntryType.BINARY_COMMISSION,
+    EntryType.ROW_REWARD,
+    EntryType.JOINING_BONUS,
+    EntryType.PAIR_COMMISSION,
+)
 
 
 class LedgerAccount(models.Model):
