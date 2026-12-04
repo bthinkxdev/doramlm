@@ -141,41 +141,57 @@
   <div class="col-12 col-lg-4">
     <div class="card mb-3">
       <div class="card-header bg-transparent px-4 py-3 d-flex justify-content-between align-items-center">
-        <h2 class="h5 mb-0">Update Tracking ID</h2>
+        <h2 class="h5 mb-0">Tracking ID</h2>
         <span class="badge bg-light text-dark border">{{ order.carrier_display_name }}</span>
       </div>
       <div class="card-body p-4">
-        <form method="post" action="{% url 'dashboard:order-tracking-update' order.pk %}">
-          {% csrf_token %}
-          <div class="mb-3">
-            <label class="form-label">India Post Barcode Number</label>
-            <input type="text" name="waybill_number" class="form-control" value="{{ order.tracking_number|default:'' }}" placeholder="Enter Tracking ID">
+        <p class="mb-3">{% if order.tracking_number %}<strong>{{ order.tracking_number }}</strong>{% else %}<span class="text-secondary">No tracking ID yet.</span>{% endif %}</p>
+        <button type="button" class="btn btn-outline-primary w-100" data-dialog-open="dlg-tracking">Update tracking ID</button>
+        <dialog class="dialog" id="dlg-tracking" aria-labelledby="dlg-tracking-title">
+          <div class="dialog__head">
+            <h2 class="h5 mb-0" id="dlg-tracking-title">Update tracking ID</h2>
+            <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
           </div>
-          <button type="submit" class="btn btn-primary w-100">Save Tracking ID</button>
-        </form>
+          <form method="post" action="{% url 'dashboard:order-tracking-update' order.pk %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label">India Post Barcode Number</label>
+              <input type="text" name="waybill_number" class="form-control" value="{{ order.tracking_number|default:'' }}" placeholder="Enter Tracking ID">
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Save Tracking ID</button>
+          </form>
+        </dialog>
       </div>
     </div>
 
     <div class="card mb-3">
-      <div class="card-header bg-transparent px-4 py-3"><h2 class="h5 mb-0">Update Status</h2></div>
+      <div class="card-header bg-transparent px-4 py-3"><h2 class="h5 mb-0">Status</h2></div>
       <div class="card-body p-4">
+        <p class="mb-3">Current status: <strong>{{ order.get_order_status_display }}</strong></p>
         {% if allowed_choices %}
-        <form method="post" action="{% url 'dashboard:order-transition' order.pk %}">
-          {% csrf_token %}
-          <div class="mb-3">
-            <label class="form-label" for="new_status">New status</label>
-            <select name="new_status" id="new_status" class="form-select" required>
-              {% for value, label in allowed_choices %}
-                <option value="{{ value }}" {% if value == order.order_status %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
+        <button type="button" class="btn btn-outline-primary w-100" data-dialog-open="dlg-status">Update status</button>
+        <dialog class="dialog" id="dlg-status" aria-labelledby="dlg-status-title">
+          <div class="dialog__head">
+            <h2 class="h5 mb-0" id="dlg-status-title">Update status</h2>
+            <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
           </div>
-          <div class="mb-3">
-            <label class="form-label" for="transition_note">Note (optional)</label>
-            <textarea name="note" id="transition_note" rows="2" class="form-control"></textarea>
-          </div>
-          <button type="submit" class="btn btn-primary w-100">Apply transition</button>
-        </form>
+          <form method="post" action="{% url 'dashboard:order-transition' order.pk %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="new_status">New status</label>
+              <select name="new_status" id="new_status" class="form-select" required>
+                {% for value, label in allowed_choices %}
+                  <option value="{{ value }}" {% if value == order.order_status %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="transition_note">Note (optional)</label>
+              <textarea name="note" id="transition_note" rows="2" class="form-control"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Apply transition</button>
+          </form>
+        </dialog>
         {% elif order.order_status == "picked_up" or order.order_status == "in_transit" or order.order_status == "out_for_delivery" %}
         <p class="text-secondary mb-0">Status is <strong>{{ order.get_order_status_display }}</strong> — updates automatically from the courier. No manual action available.</p>
         {% else %}
@@ -196,56 +212,39 @@
     <div class="card mb-3">
       <div class="card-header bg-transparent px-4 py-3"><h2 class="h5 mb-0">Delivery address</h2></div>
       <div class="card-body p-4">
-        {% if address_editable %}
-        <form method="post" action="{% url 'dashboard:order-address-update' order.pk %}">
-          {% csrf_token %}
-          <div class="mb-2">
-            <label class="form-label">Name</label>
-            {{ address_form.name }}
-          </div>
-          <div class="mb-2">
-            <label class="form-label">Email</label>
-            {{ address_form.email }}
-          </div>
-          <div class="mb-2">
-            <label class="form-label">Phone</label>
-            {{ address_form.phone }}
-          </div>
-          <div class="mb-2">
-            <label class="form-label">Address line 1</label>
-            {{ address_form.line1 }}
-          </div>
-          <div class="mb-2">
-            <label class="form-label">{% if order.post_office %}Post Office{% else %}Address line 2{% endif %}</label>
-            {{ address_form.line2 }}
-          </div>
-          <div class="mb-2">
-            <label class="form-label">City</label>
-            {{ address_form.city }}
-          </div>
-          <div class="mb-2">
-            <label class="form-label">State</label>
-            {{ address_form.state }}
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Pincode</label>
-            {{ address_form.pincode }}
-          </div>
-          <div class="mb-3">
-            <label class="form-label" for="address-reason">Reason for the change <span class="text-danger">*</span></label>
-            <textarea class="form-control" id="address-reason" name="reason" rows="2" maxlength="300" required></textarea>
-          </div>
-          <button type="submit" class="btn btn-primary w-100">Save Address</button>
-        </form>
-        {% else %}
-        <p class="text-secondary small mb-3">This order is {{ order.get_order_status_display }} — the delivery address can no longer be edited.</p>
-        <div class="small">
+        <div class="small mb-3">
           {% for key, value in order.delivery_address_snapshot.items %}
             {% if key != 'label' %}
             <div><span class="text-secondary">{% if key == 'line2' and order.post_office %}Post Office{% else %}{{ key }}{% endif %}:</span> {{ value }}</div>
             {% endif %}
           {% empty %}<p class="text-secondary mb-0">No snapshot.</p>{% endfor %}
         </div>
+        {% if address_editable %}
+        <button type="button" class="btn btn-outline-primary w-100" data-dialog-open="dlg-address">Edit delivery address</button>
+        <dialog class="dialog" id="dlg-address" aria-labelledby="dlg-address-title">
+          <div class="dialog__head">
+            <h2 class="h5 mb-0" id="dlg-address-title">Edit delivery address</h2>
+            <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
+          </div>
+          <form method="post" action="{% url 'dashboard:order-address-update' order.pk %}">
+            {% csrf_token %}
+            <div class="mb-2"><label class="form-label">Name</label>{{ address_form.name }}</div>
+            <div class="mb-2"><label class="form-label">Email</label>{{ address_form.email }}</div>
+            <div class="mb-2"><label class="form-label">Phone</label>{{ address_form.phone }}</div>
+            <div class="mb-2"><label class="form-label">Address line 1</label>{{ address_form.line1 }}</div>
+            <div class="mb-2"><label class="form-label">{% if order.post_office %}Post Office{% else %}Address line 2{% endif %}</label>{{ address_form.line2 }}</div>
+            <div class="mb-2"><label class="form-label">City</label>{{ address_form.city }}</div>
+            <div class="mb-2"><label class="form-label">State</label>{{ address_form.state }}</div>
+            <div class="mb-3"><label class="form-label">Pincode</label>{{ address_form.pincode }}</div>
+            <div class="mb-3">
+              <label class="form-label" for="address-reason">Reason for the change <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="address-reason" name="reason" rows="2" maxlength="300" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Save Address</button>
+          </form>
+        </dialog>
+        {% else %}
+        <p class="text-secondary small mb-0">This order is {{ order.get_order_status_display }} — the delivery address can no longer be edited.</p>
         {% endif %}
       </div>
     </div>

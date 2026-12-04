@@ -292,10 +292,7 @@ class PaymentIntegrityTests(TestCase):
         # Cash was never taken online, so the refund screen starts on the manual method.
         self.client.force_login(f.superuser())
         page = self.client.get(reverse("dashboard:order-money", args=[order.pk]))
-        refund = next(
-            action for block in page.context["blocks"] if block["type"] == "forms"
-            for action in block["forms"] if action.title == "Refund"
-        )
+        refund = next(action for action in page.context["operations"] if action.title == "Refund")
         self.assertEqual(refund.form["method"].value(), "manual")
 
 

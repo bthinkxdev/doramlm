@@ -31,7 +31,6 @@ from dashboard.ops import (
     button,
     cleaned,
     details,
-    forms_block,
     link,
     member_cell,
     page,
@@ -180,7 +179,7 @@ def member_list(request):
             table("", ["Member ID", "Name", "Referred by", "Status", "Activation", "Identity", "Joined"], rows,
                   page=page_obj, empty="No members match. Create the root member with the bootstrap_root_member command."),
         ],
-        modal_actions=[
+        operations=[
             Action(
                 "Register a member", reverse("dashboard:member-register"), "Register", register_form,
                 include="portal/_placement_picker.html", slots_url=reverse("dashboard:member-slots"),
@@ -324,7 +323,7 @@ def member_detail(request, pk: int):
     if perms("members_manage"):
         if not member.activated_at:
             actions.append(Action("Activate membership", url, "Activate", ReasonForm(), {"action": "activate"}))
-        actions.append(Action("Change account status", url, "Change status", StatusForm(initial={"status": member.status}), {"action": "status"},
+        actions.append(Action("Change status", url, "Change status", StatusForm(initial={"status": member.status}), {"action": "status"},
                               confirm="Change this member's account status?"))
     if perms("members_edit"):
         actions.append(Action(
@@ -335,7 +334,7 @@ def member_detail(request, pk: int):
         ))
         if settings.COMPENSATION_UNLOCKED_FOR_TESTING:
             actions.append(Action(
-                "Change member ID and referral code", url, "Save IDs",
+                "Change ID and referral code", url, "Save IDs",
                 IdentifiersForm(initial={"member_id": member.member_id, "referral_code": member.referral_code}),
                 {"action": "identifiers"}, style="danger", confirm="Change this member's ID or referral code?",
                 help="Development site only. Links and codes already shared stop working. Old and new values are kept in the status history and the audit log.",
@@ -349,18 +348,15 @@ def member_detail(request, pk: int):
                               confirm="Post this wallet adjustment?", help="Adjustments are permanent ledger entries and are audited."))
     if perms("network_manage") and sponsor and settings.COMPENSATION_UNLOCKED_FOR_TESTING:
         actions.append(Action(
-            "Change who referred this member", url, "Change sponsor", SponsorForm(initial={"sponsor_code": sponsor.member_id}),
+            "Change sponsor", url, "Change sponsor", SponsorForm(initial={"sponsor_code": sponsor.member_id}),
             {"action": "sponsor"}, style="danger", confirm="Move this member and everyone they referred under a new sponsor?",
             help="Development site only. Their referral team moves with them; the binary placement does not. Income already paid is never taken back.",
         ))
     if perms("network_manage") and position.parent:
-        actions.append(Action("Correct binary placement", url, "Move branch", MoveForm(), {"action": "move"}, style="danger",
+        actions.append(Action("Correct placement", url, "Move branch", MoveForm(), {"action": "move"}, style="danger",
                               confirm="Move this member and everyone below them?", help="Not possible once business volume has been booked from this branch, or once pairs above it have been paid."))
-    if actions:
-        blocks.append(forms_block("Actions", actions))
-    return page(request, title=f"{member.member_id} · {member.full_name}", section="members", blocks=blocks,
-                actions=[link("All members", "dashboard:member-list"), link("Binary tree", "dashboard:network-tree", query=f"member={member.member_id}")]
-                + ([link("Edit member", "dashboard:member-detail", member.pk, fragment="actions")] if perms("members_edit") else []))
+    return page(request, title=f"{member.member_id} · {member.full_name}", section="members", blocks=blocks, operations=actions,
+                actions=[link("All members", "dashboard:member-list"), link("Binary tree", "dashboard:network-tree", query=f"member={member.member_id}")])
 
 
 _ACTION_PERMISSION = {"activate": "members_manage", "status": "members_manage", "evaluate": "members_manage", "adjust": "wallets_adjust", "move": "network_manage",
@@ -522,15 +518,13 @@ def checks(request):
             ("Document", item.get_document_type_display()), ("Number", mask(decrypt(item.number_encrypted))),
             ("Submitted", item.created_at),
             ("File", Cell("Open document", url=reverse("dashboard:kyc-document", args=[item.pk]))),
-        ]))
-        blocks.append(forms_block("", [Action("Decision", reverse("dashboard:kyc-review", args=[item.pk]), "Record decision", DecisionForm())]))
+        ], actions=[Action("Record decision", reverse("dashboard:kyc-review", args=[item.pk]), "Record decision", DecisionForm())]))
     accounts = BankAccount.objects.filter(status="pending").select_related("member").order_by("id")[:25]
     for account in accounts:
         blocks.append(details(f"Bank account: {account.member.member_id} · {account.member.full_name}", [
             ("Holder", account.holder_name), ("Bank", account.bank_name), ("IFSC", account.ifsc),
             ("Account number", decrypt(account.account_encrypted)),
-        ]))
-        blocks.append(forms_block("", [Action("Decision", reverse("dashboard:bank-review", args=[account.pk]), "Record decision", DecisionForm())]))
+        ], actions=[Action("Record decision", reverse("dashboard:bank-review", args=[account.pk]), "Record decision", DecisionForm())]))
     if accounts:
         audit.record(action="bank_account.viewed_for_review", request=request, after={"ids": [a.pk for a in accounts]})
     if not blocks:

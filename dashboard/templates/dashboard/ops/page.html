@@ -8,20 +8,11 @@
 {% block page_actions %}
   <div class="d-flex flex-wrap gap-2">
     {% for item in page_links %}<a class="btn btn-outline-secondary" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
-    {% for action in modal_actions %}<button type="button" class="btn btn-primary" data-dialog-open="dialog-{{ forloop.counter }}">{{ action.title }}</button>{% endfor %}
+    {% for action in operations %}{% include "dashboard/ops/popup.html" with scope="page" n=forloop.counter %}{% endfor %}
   </div>
 {% endblock %}
 
 {% block content %}
-{% for action in modal_actions %}
-<dialog class="dialog" id="dialog-{{ forloop.counter }}" aria-labelledby="dialog-{{ forloop.counter }}-title">
-  <div class="dialog__head">
-    <h2 class="h5 mb-0" id="dialog-{{ forloop.counter }}-title">{{ action.title }}</h2>
-    <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
-  </div>
-  {% include "dashboard/ops/action.html" %}
-</dialog>
-{% endfor %}
 {% if stats %}
 <div class="ops-stats">
   {% for label, value in stats %}<div class="card"><div class="card-body"><div class="text-muted small">{{ label }}</div><div class="ops-stat">{{ value }}</div></div></div>{% endfor %}
@@ -36,7 +27,7 @@
 {% endif %}
 
 {% for block in blocks %}
-<section class="card mb-3"{% if block.title %} id="{{ block.title|slugify }}"{% endif %}>
+<section class="card mb-3">
   {% if block.title %}<div class="card-header"><h2 class="h5 mb-0">{{ block.title }}</h2></div>{% endif %}
   <div class="card-body">
     {% if block.note %}<p class="text-muted">{{ block.note }}</p>{% endif %}
@@ -66,11 +57,6 @@
 
     {% elif block.type == "details" %}
       <dl class="ops-details">{% for label, item in block.pairs %}<dt>{{ label }}</dt><dd>{% include "dashboard/ops/cell.html" %}</dd>{% endfor %}</dl>
-
-    {% elif block.type == "forms" %}
-      <div class="ops-forms">
-        {% for action in block.forms %}{% include "dashboard/ops/action.html" %}{% endfor %}
-      </div>
 
     {% elif block.type == "referral_head" %}
       <div class="rhead">
@@ -103,7 +89,7 @@
       <script type="module" src="{% static 'ui/js/modules/binary-tree.js' %}?v={{ asset_version }}"></script>
     {% endif %}
 
-    {% if block.actions %}<div class="d-flex flex-wrap gap-2 mt-3">{% for action in block.actions %}{% include "dashboard/ops/action.html" %}{% endfor %}</div>{% endif %}
+    {% if block.actions %}<div class="d-flex flex-wrap gap-2 mt-3">{% for action in block.actions %}{% include "dashboard/ops/popup.html" with scope=forloop.parentloop.counter n=forloop.counter %}{% endfor %}</div>{% endif %}
   </div>
 </section>
 {% endfor %}

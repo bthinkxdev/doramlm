@@ -287,16 +287,16 @@ class IdentifierTests(Base):
         before = self.member.member_id
         with override_settings(COMPENSATION_UNLOCKED_FOR_TESTING=False):
             self.change(member_id="DEMO0004")
-            self.assertNotIn("Change member ID and referral code", self.client.get(self.back).content.decode())
+            self.assertNotIn("Change ID and referral code", self.client.get(self.back).content.decode())
             with self.assertRaisesMessage(services.BusinessError, "development or demonstration site"):
                 services.change_identifiers(self.member, member_id="DEMO0004", referral_code=self.member.referral_code, reason="x", actor=self.root.user)
         self.member.refresh_from_db()
         self.assertEqual(self.member.member_id, before)
 
     def test_the_form_is_offered_only_to_those_who_may_use_it_and_a_support_agent_is_refused(self):
-        self.assertIn("Change member ID and referral code", self.client.get(self.back).content.decode())
+        self.assertIn("Change ID and referral code", self.client.get(self.back).content.decode())
         self.client.force_login(staff_in("SupportAgent"))
-        self.assertNotIn("Change member ID and referral code", self.client.get(self.back).content.decode())
+        self.assertNotIn("Change ID and referral code", self.client.get(self.back).content.decode())
         self.assertEqual(self.change(member_id="DEMO0005").status_code, 403)
         self.member.refresh_from_db()
         self.assertNotEqual(self.member.member_id, "DEMO0005")
@@ -355,7 +355,7 @@ class SponsorChangeTests(Base):
         Member.objects.filter(pk=self.d.pk).update(status="active")
         with override_settings(COMPENSATION_UNLOCKED_FOR_TESTING=False):
             self.change(self.b, self.d)
-            self.assertNotIn("Change who referred this member", self.client.get(reverse("dashboard:member-detail", args=[self.b.pk])).content.decode())
+            self.assertNotIn("Change sponsor", self.client.get(reverse("dashboard:member-detail", args=[self.b.pk])).content.decode())
         self.assertEqual(self.node(self.b).sponsor_id, self.member.pk)
         self.assertFalse(AuditLog.objects.filter(action="member.sponsor_changed").exists())
 

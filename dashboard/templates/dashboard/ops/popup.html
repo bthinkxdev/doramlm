@@ -1,0 +1,11 @@
+{# One action as the page shows it. With fields: a button that opens a pop-up. Without: a button that posts. #}
+{% if action.popup %}
+<button type="button" class="btn btn-{% if action.style == 'danger' %}outline-danger{% else %}outline-primary{% endif %}" data-dialog-open="dlg-{{ scope }}-{{ n }}">{{ action.title }}</button>
+<dialog class="dialog" id="dlg-{{ scope }}-{{ n }}" aria-labelledby="dlg-{{ scope }}-{{ n }}-title">
+  <div class="dialog__head">
+    <h2 class="h5 mb-0" id="dlg-{{ scope }}-{{ n }}-title">{{ action.title }}</h2>
+    <button type="button" class="btn-close" data-dialog-close aria-label="Close"></button>
+  </div>
+  {% include "dashboard/ops/action.html" %}
+</dialog>
+{% else %}{% include "dashboard/ops/action.html" %}{% endif %}

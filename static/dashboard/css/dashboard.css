@@ -879,10 +879,13 @@ a {
 .ops-details { display: grid; grid-template-columns: minmax(120px, 30%) minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 .ops-details dt { color: var(--color-muted); font-weight: 500; }
 .ops-details dd { margin: 0; overflow-wrap: anywhere; }
-.ops-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; align-items: start; }
 .ops-form--inline { align-self: start; }
-.ops-action > summary { list-style: none; }
-.ops-action[open] > summary { margin-bottom: 12px; }
+/* Many action buttons wrap beside the title instead of squeezing it. */
+@media (min-width: 768px) {
+  .page-head > :first-child { flex: 0 0 auto; max-width: 50%; }
+  .page-head > :last-child { flex: 1 1 0; min-width: 0; }
+  .page-head > :last-child > .d-flex { justify-content: flex-end; }
+}
 .ops-table td { overflow-wrap: anywhere; }
 .ops-num { text-align: right; font-variant-numeric: tabular-nums; }
 .ops-tone-ok { background: var(--color-success-soft); color: var(--color-success-text); }

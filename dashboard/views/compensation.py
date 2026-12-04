@@ -40,7 +40,6 @@ from dashboard.ops import (
     button,
     cleaned,
     details,
-    forms_block,
     link,
     member_cell,
     page,
@@ -193,11 +192,9 @@ def plan_list(request):
     return page(request, title="Compensation plans", section="compensation",
                 subtitle="Nothing is earned unless a version is active. Activation needs written legal approval.",
                 actions=[link("Product eligibility", "dashboard:product-compensation"), link("Earnings", "dashboard:commissions")],
-                blocks=[
-                    table("Versions", ["Version", "State", "Effective from", "Approved by", "Legal reference"], rows, empty="No plans yet."),
-                    forms_block("New plan", [Action("Create a plan", reverse("dashboard:plan-create"), "Create draft", PlanForm(), collapsed=True)])
-                    if has_admin_perm(request.user, "compensation_manage") else None,
-                ])
+                blocks=[table("Versions", ["Version", "State", "Effective from", "Approved by", "Legal reference"], rows, empty="No plans yet.")],
+                operations=[Action("Create a plan", reverse("dashboard:plan-create"), "Create draft", PlanForm())]
+                if has_admin_perm(request.user, "compensation_manage") else ())
 
 
 @require_admin("compensation_manage")
@@ -264,6 +261,7 @@ def plan_version(request, pk: int):
              format_inr(r.reward_amount) if r.reward_type == "cash" else (f"{r.reward_amount} tokens" if r.reward_type == "token" else "None"),
              r.get_beneficiary_requirement_display()] for r in version.row_rules.all()
         ], empty="No row rules."),
+        details("Settings", [(f.label, _setting_text(version, f.name)) for f in SettingsForm(instance=version)]),
     ]
     steps = [
         button(label, url, hidden={"target": target}, confirm=f"{label} this version?",
@@ -277,16 +275,13 @@ def plan_version(request, pk: int):
                                confirm="Activate this version? It will start creating real earnings and retire the current one."))
     if has_admin_perm(request.user, "compensation_manage"):
         steps.append(button("Copy into a new draft", url, hidden={"target": "copy"}))
-    blocks.append(forms_block("Lifecycle", steps))
     if version.is_editable and has_admin_perm(request.user, "compensation_manage"):
         referral, rows = _rules_text(version)
-        blocks.append(forms_block("Edit this version", [
-            Action("Rates and rows", url, "Save rules", RulesForm(initial={"referral": referral, "rows": rows}), {"target": "rules"}),
-            Action("Plan settings", url, "Save settings", SettingsForm(instance=version), {"target": "settings"}),
-        ]))
-    else:
-        blocks.append(details("Settings", [(f.label, _setting_text(version, f.name)) for f in SettingsForm(instance=version)]))
-    return page(request, title=str(version), section="compensation", blocks=blocks, actions=[link("All plans", "dashboard:plan-list")])
+        steps += [
+            Action("Edit rates and rows", url, "Save rules", RulesForm(initial={"referral": referral, "rows": rows}), {"target": "rules"}),
+            Action("Edit plan settings", url, "Save settings", SettingsForm(instance=version), {"target": "settings"}),
+        ]
+    return page(request, title=str(version), section="compensation", blocks=blocks, operations=steps, actions=[link("All plans", "dashboard:plan-list")])
 
 
 @require_admin("compensation_view")
@@ -352,8 +347,8 @@ def product_compensation(request):
                          "Yes" if c.binary_eligible else "No", format_inr(c.bv_paise), c.pv, "Yes" if c.token_redeemable else "No"]
                         for c in page_obj.object_list
                     ], page=page_obj, empty="No product has special settings. All products earn referral commission on their full price."),
-                    forms_block("Set a product", [Action("Product settings", reverse("dashboard:product-compensation-save"), "Save", ProductForm())]) if can_edit else None,
-                ])
+                ],
+                operations=[Action("Set a product", reverse("dashboard:product-compensation-save"), "Save", ProductForm())] if can_edit else ())
 
 
 @require_admin("compensation_manage")
@@ -432,12 +427,12 @@ def commissions(request):
                          format_inr(e.reward_amount) if e.reward_type == "cash" else f"{e.reward_amount} tokens", e.get_status_display()]
                         for e in RowEntitlement.objects.select_related("member").order_by("-id")[:15]
                     ]),
-                    forms_block("Processing", [
-                        button("Release earnings that are due", process, hidden={"job": "release"}),
-                        button("Run binary matching now", process, hidden={"job": "binary"}, confirm="Run matching for the current cycle?"),
-                        button("Pay this week's pairs now", process, hidden={"job": "pairs"}, confirm="Pay the pairs due this Monday? It does nothing if they were already paid."),
-                    ]) if can_run else None,
-                ])
+                ],
+                operations=[
+                    button("Release earnings that are due", process, hidden={"job": "release"}),
+                    button("Run binary matching now", process, hidden={"job": "binary"}, confirm="Run matching for the current cycle?"),
+                    button("Pay this week's pairs now", process, hidden={"job": "pairs"}, confirm="Pay the pairs due this Monday? It does nothing if they were already paid."),
+                ] if can_run else ())
 
 
 @require_admin("compensation_view")

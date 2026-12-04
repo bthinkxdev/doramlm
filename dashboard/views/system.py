@@ -30,7 +30,6 @@ from dashboard.ops import (
     button,
     cleaned,
     details,
-    forms_block,
     link,
     page,
     paginate,
@@ -178,9 +177,8 @@ def system_events(request):
         table("Waiting or failed", ["No.", "Event", "Handler", "State", "Attempts", "Next try", "Error"], [
             [e.pk, e.event_type, e.handler.rsplit(".", 1)[-1], Cell(e.get_status_display(), tone="bad" if e.status == "dead" else "wait"),
              e.attempts, e.next_attempt_at, e.last_error[:200]] for e in page_obj.object_list
-        ], page=page_obj, empty="All background work is complete."),
-        forms_block("Actions", [button("Process due work now", url, hidden={"event": "all"}), *failed]),
-    ])
+        ], page=page_obj, empty="All background work is complete.", actions=failed),
+    ], operations=[button("Process due work now", url, hidden={"event": "all"})])
 
 
 @require_admin("system_manage")
@@ -222,12 +220,11 @@ def staff_list(request):
          Cell("Active" if u.is_active else "Disabled", tone="ok" if u.is_active else "bad"), u.last_login]
         for u in staff
     ]
-    return page(request, title="Staff and roles", section="staff", blocks=[
+    return page(request, title="Staff and roles", section="staff", operations=[Action("New staff account", reverse("dashboard:staff-create"), "Create", StaffForm())], blocks=[
         table("Administrators", ["Username", "Email", "Roles", "State", "Last sign-in"], rows),
         table("What each role may do", ["Role", "Permissions"], [
             [role, "\n".join(PERMISSIONS[p] for p in sorted(perms))] for role, perms in ROLE_PERMISSIONS.items()
         ]),
-        forms_block("New staff account", [Action("Create account", reverse("dashboard:staff-create"), "Create", StaffForm(), collapsed=True)]),
     ])
 
 
@@ -276,13 +273,14 @@ def staff_detail(request, pk: int):
             for e in user.login_events.all()[:20]
         ]),
     ]
+    operations = []
     if user.pk != request.user.pk and (request.user.is_superuser or not user.is_superuser):
-        blocks.append(forms_block("Actions", [
+        operations = [
             Action("Change roles", url, "Save roles", RolesForm(initial={"roles": roles}), {"action": "roles"}, confirm="Change this person's access?"),
             Action("Disable or enable", url, "Disable" if user.is_active else "Enable", ReasonForm(), {"action": "toggle"}, confirm="Change whether this account can sign in?", style="danger"),
             button("Sign out all their sessions", url, hidden={"action": "sessions"}),
-        ]))
-    return page(request, title=f"Staff: {user.username}", section="staff", blocks=blocks, actions=[link("All staff", "dashboard:staff-list")])
+        ]
+    return page(request, title=f"Staff: {user.username}", section="staff", blocks=blocks, operations=operations, actions=[link("All staff", "dashboard:staff-list")])
 
 
 @require_admin("staff_manage")
@@ -358,14 +356,13 @@ def ticket_list(request):
             if form.cleaned_data[name]:
                 queryset = queryset.filter(**{name: form.cleaned_data[name]})
     page_obj = paginate(request, queryset)
-    return page(request, title="Support requests", section="support", filters=form, blocks=[
+    return page(request, title="Support requests", section="support", filters=form,
+                operations=[Action("Send an announcement", reverse("dashboard:announce"), "Send", AnnouncementForm(), confirm="Send this announcement?")], blocks=[
         table("", ["Request", "From", "Topic", "Subject", "State", "Updated"], [
             [Cell(t.number, url=reverse("dashboard:ticket-detail", args=[t.pk])), t.user.username, t.get_category_display(), t.subject,
              Cell(t.get_status_display(), tone="ok" if t.status == "resolved" else "wait"), t.updated_at]
             for t in page_obj.object_list
         ], page=page_obj, empty="No requests."),
-        forms_block("Announcement", [Action("Send an announcement to members", reverse("dashboard:announce"), "Send", AnnouncementForm(),
-                                            confirm="Send this announcement?", collapsed=True)]),
     ])
 
 
@@ -376,12 +373,12 @@ def ticket_detail(request, pk: int):
     if request.method == "POST":
         data, failure = cleaned(request, ReplyForm, back=url)
         return failure or run(request, lambda: support.reply(ticket, author=request.user, body=data["body"], from_staff=True, resolve=data["resolve"]), "Reply sent.", back=url)
-    return page(request, title=f"{ticket.number}: {ticket.subject}", section="support", actions=[link("All requests", "dashboard:ticket-list")], blocks=[
+    return page(request, title=f"{ticket.number}: {ticket.subject}", section="support", actions=[link("All requests", "dashboard:ticket-list")],
+                operations=[Action("Reply", url, "Send reply", ReplyForm())], blocks=[
         details("Request", [("From", ticket.user.username), ("Email", ticket.user.email), ("Topic", ticket.get_category_display()), ("State", ticket.get_status_display())]),
         table("Conversation", ["When", "From", "Message"], [
             [m.created_at, "Staff" if m.from_staff else "Customer", m.body] for m in ticket.messages.all()
         ]),
-        forms_block("Respond", [Action("Reply", url, "Send reply", ReplyForm())]),
     ])
 
 

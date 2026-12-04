@@ -73,9 +73,31 @@ def details(title: str, pairs, *, actions=()) -> dict:
     return {"type": "details", "title": title, "pairs": [(k, cell(v)) for k, v in pairs], "actions": list(actions)}
 
 
+def summary(title: str, form: forms.Form, *, actions=()) -> dict:
+    """
+    The current values of a settings form as a definition list, for a page whose form opens in a pop-up,
+    so the page shows what is set and the pop-up changes it.
+    """
+    pairs = []
+    for name, item in form.fields.items():
+        if item.widget.is_hidden:
+            continue
+        value = form.initial.get(name, item.initial)
+        if isinstance(item, forms.BooleanField):
+            value = "Yes" if value else "No"
+        elif isinstance(item, forms.ChoiceField):
+            value = dict(item.choices).get(value, value)
+        pairs.append((item.label or name.replace("_", " ").capitalize(), value))
+    return details(title, pairs, actions=actions)
+
+
 @dataclass
 class Action:
-    """A POST form. ``form`` may be unbound; ``hidden`` fields identify what to do."""
+    """
+    Something an administrator does. A page never shows a form in its body: an action with fields is a
+    button that opens a pop-up, and one without fields (``button``) is a button that posts at once.
+    ``form`` may be unbound; ``hidden`` fields identify what to do.
+    """
 
     title: str
     url: str
@@ -85,7 +107,6 @@ class Action:
     confirm: str = ""
     style: str = "primary"
     help: str = ""
-    collapsed: bool = False
     include: str = ""  # a template shown after the fields
     slots_url: str = ""  # used by the position picker
 
@@ -93,9 +114,10 @@ class Action:
     def multipart(self) -> bool:
         return bool(self.form) and self.form.is_multipart()
 
-
-def forms_block(title: str, actions: list[Action]) -> dict:
-    return {"type": "forms", "title": title, "forms": [a for a in actions if a]}
+    @property
+    def popup(self) -> bool:
+        """A form that asks for something opens in a pop-up; a plain button is just a button."""
+        return bool(self.form or self.include)
 
 
 def button(label: str, url: str, *, hidden=None, confirm: str = "", style: str = "outline-secondary") -> Action:
@@ -152,7 +174,7 @@ def paginate(request: HttpRequest, queryset, size: int = 25):
     return Paginator(queryset, size).get_page(request.GET.get("page"))
 
 
-def page(request: HttpRequest, *, title: str, section: str, blocks: list, stats=(), filters=None, actions=(), subtitle: str = "", modal_actions=()) -> HttpResponse:
+def page(request: HttpRequest, *, title: str, section: str, blocks: list, stats=(), filters=None, actions=(), subtitle: str = "", operations=()) -> HttpResponse:
     return render(
         request,
         "dashboard/ops/page.html",
@@ -164,10 +186,10 @@ def page(request: HttpRequest, *, title: str, section: str, blocks: list, stats=
             "stats": stats,
             "filters": filters,
             "page_links": list(actions),
-            "modal_actions": [a for a in modal_actions if a],
+            "operations": [a for a in operations if a],
         },
     )
 
 
-def link(label: str, name: str, *args, query: str = "", fragment: str = "") -> dict:
-    return {"label": label, "url": reverse(name, args=args) + (f"?{query}" if query else "") + (f"#{fragment}" if fragment else "")}
+def link(label: str, name: str, *args, query: str = "") -> dict:
+    return {"label": label, "url": reverse(name, args=args) + (f"?{query}" if query else "")}

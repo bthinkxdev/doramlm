@@ -764,12 +764,10 @@ class MemberPagesTests(TestCase):
         commission = Commission.objects.filter(kind=CommissionKind.JOINING).first()
         self.assertNotContains(self.client.get(f"/admin/compensation/commission/{commission.pk}/change/"), 'name="_save"')
 
-    def test_the_admin_member_page_has_an_edit_button_that_leads_to_the_edit_form(self):
+    def test_the_admin_member_page_has_an_edit_profile_button(self):
         self.client.force_login(self.admin)
         page = self.client.get(reverse("dashboard:member-detail", args=[self.sponsor.pk]))
-        self.assertContains(page, f'href="/dashboard/members/{self.sponsor.pk}/#actions"')
-        self.assertContains(page, 'id="actions"')
-        self.assertContains(page, "Edit profile")
+        self.assertContains(page, ">Edit profile</button>")
 
     def test_the_settings_page_has_the_activation_minimum(self):
         self.client.force_login(self.admin)

@@ -25,12 +25,12 @@ from dashboard.ops import (
     button,
     cleaned,
     details,
-    forms_block,
     link,
     member_cell,
     page,
     paginate,
     run,
+    summary,
     table,
 )
 from ledger import adjustments
@@ -72,16 +72,15 @@ def wallets(request):
     waiting = WalletAdjustment.objects.filter(status="requested").select_related("member", "requested_by")
     blocks = []
     if waiting:
-        blocks.append(table("Adjustments awaiting a second approval", ["Requested by", "Member", "Wallet", "Amount", "Reason"], [
-            [a.requested_by, member_cell(a.member), a.wallet, format_inr(a.amount) if a.wallet == "cash" else a.amount, a.reason] for a in waiting
-        ]))
+        decisions = []
         if has_admin_perm(request.user, "wallets_adjust"):
-            decisions = []
             for item in waiting[:10]:
                 url = reverse("dashboard:adjustment-decide", args=[item.pk])
                 decisions.append(button(f"Approve #{item.pk}", url, hidden={"decision": "approve"}, confirm="Apply this adjustment?", style="primary"))
                 decisions.append(button(f"Reject #{item.pk}", url, hidden={"decision": "reject"}, confirm="Reject this adjustment?"))
-            blocks.append(forms_block("", decisions))
+        blocks.append(table("Adjustments awaiting a second approval", ["Requested by", "Member", "Wallet", "Amount", "Reason"], [
+            [a.requested_by, member_cell(a.member), a.wallet, format_inr(a.amount) if a.wallet == "cash" else a.amount, a.reason] for a in waiting
+        ], actions=decisions))
     blocks += [
         table("Cash journal", ["When", "Type", "Member", "Lines", "Amount", "Description"], [
             [e.created_at, e.get_entry_type_display(), member_cell(e.member) if e.member else None,
@@ -175,7 +174,8 @@ def token_policy(request):
         "max_share_percent": policy.max_order_share_bps / 100, "min_redemption_units": policy.min_redemption_units,
     })
     return page(request, title="Token policy", section="wallets", subtitle="Have the legal and accounting treatment of tokens confirmed before enabling redemption.",
-                actions=[link("Wallets", "dashboard:wallets")], blocks=[forms_block("Redemption", [Action("Rules", url, "Save", form)])])
+                actions=[link("Wallets", "dashboard:wallets")], blocks=[summary("Redemption rules", form)],
+                operations=[Action("Edit rules", url, "Save", form)] if has_admin_perm(request.user, "wallets_adjust") else ())
 
 
 # --- withdrawals ---------------------------------------------------------------------------------
@@ -255,14 +255,13 @@ def payout_detail(request, pk: int):
     actions = []
     available = [(a, label) for a, label in _BUTTONS if payout.status in payouts.ACTIONS[a][0]]
     for action, label in available:
-        actions.append(Action(label, url, label, NoteForm(), {"action": action}, confirm=f"{label}?", collapsed=True,
+        actions.append(Action(label, url, label, NoteForm(), {"action": action}, confirm=f"{label}?",
                               style="danger" if action == "reject" else "primary"))
     if payout.status == "processing" and has_admin_perm(request.user, "payouts_settle"):
         actions.insert(0, Action("Record the bank settlement", url, "Mark as paid", SettleForm(), {"action": "settle"},
                                  confirm="Confirm the money has left the company account?", help="This cannot be undone."))
-    actions.append(Action("Add an internal note", url, "Save note", NoteForm(), {"action": "note"}, collapsed=True))
-    blocks.append(forms_block("Actions", actions))
-    return page(request, title=f"Withdrawal {payout.reference}", section="payouts", blocks=blocks, actions=[link("All withdrawals", "dashboard:payout-list")])
+    actions.append(Action("Add an internal note", url, "Save note", NoteForm(), {"action": "note"}))
+    return page(request, title=f"Withdrawal {payout.reference}", section="payouts", blocks=blocks, operations=actions, actions=[link("All withdrawals", "dashboard:payout-list")])
 
 
 @require_admin("payouts_review")
@@ -358,7 +357,8 @@ def payout_settings(request):
         "tax_percent": config.tax_bps / 100, "require_kyc": config.require_kyc, "require_verified_email": config.require_verified_email,
     })
     return page(request, title="Withdrawal settings", section="payouts", actions=[link("Withdrawals", "dashboard:payout-list")],
-                blocks=[forms_block("Rules", [Action("Limits and charges", url, "Save", form)])])
+                blocks=[summary("Limits and charges", form)],
+                operations=[Action("Edit limits and charges", url, "Save", form)] if has_admin_perm(request.user, "payouts_settle") else ())
 
 
 # --- refunds and cash collection on an order -------------------------------------------------------
@@ -413,8 +413,7 @@ def order_money(request, pk: int):
     if can_refund:
         for refund in order.refunds.filter(method="razorpay", status="requested"):
             actions.append(button(f"Retry {refund.reference}", url, hidden={"action": "retry", "refund": refund.pk}))
-    blocks.append(forms_block("Actions", actions) if actions else None)
-    return page(request, title=f"Payments for {order.order_number}", section="orders", blocks=blocks,
+    return page(request, title=f"Payments for {order.order_number}", section="orders", blocks=blocks, operations=actions,
                 actions=[link("Back to order", "dashboard:order-detail", pk)])
 
 

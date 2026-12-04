@@ -55,14 +55,16 @@ The shop is laid out like a grocery app for household goods.
 
 ## Daily work
 
+Every action that asks for something is a button at the top of its page (or under the table it belongs to). It opens a pop-up with the fields; nothing is edited in the page itself. Settings pages show what is set now, with an **Edit** button.
+
 | Task | Where and how |
 |---|---|
 | Check the business | **Business overview** |
 | Register or find a member | **Members**. **Register a member** (top right) opens a form that starts with your own referral code (change it to register under someone else) and lists the vacant positions in that member's team to choose from (search by name or ID). Members are registered here, not in `/admin/`, so placement and referral rules always apply. |
 | Activate, suspend, adjust a wallet, correct placement | Member page; each needs a reason |
 | Correct a member's name, email, mobile, username or photo | Member page → **Edit profile** / **Change photo** (needs the *members_edit* permission). A changed email or mobile must be verified again. Money records cannot be changed here. |
-| Change a member's ID or referral code (development and demonstration sites only) | Member page → **Change member ID and referral code** (*members_edit*). 4–16 letters or digits, not used by anyone else as an ID or a code. Links and codes already shared stop working. |
-| Change who referred a member (development and demonstration sites only) | Member page → **Change who referred this member** (*network_manage*). The member and everyone they referred move together; the binary placement does not. Income already paid is never taken back; the joining bonus is paid once per member, so it is not paid again. Not possible for the first member, or to someone in the member's own team. |
+| Change a member's ID or referral code (development and demonstration sites only) | Member page → **Change ID and referral code** (*members_edit*). 4–16 letters or digits, not used by anyone else as an ID or a code. Links and codes already shared stop working. |
+| Change who referred a member (development and demonstration sites only) | Member page → **Change sponsor** (*network_manage*). The member and everyone they referred move together; the binary placement does not. Income already paid is never taken back; the joining bonus is paid once per member, so it is not paid again. Not possible for the first member, or to someone in the member's own team. |
 | See who changed an ID, code or sponsor | Member page → **Status history** (old and new value, reason, who) and **Change and access history** (the hash-chained audit log: `member.identifiers_changed`, `member.sponsor_changed`). Both need a reason and neither can be edited or removed. On a production site these changes are refused. |
 | Edit store, shop, customer or settings data | The same screens as before; **every edit and every delete now asks for a reason** |
 | See anyone's referrals and what they earned | **Referrals**. It opens on the first member (the top of the network). Tabs: **All**, then levels 1 to 5, each with the person's photo, full name, level, activation and what they have earned the member being viewed. Click a name to open that person's referrals, or type any member ID or referral code. |
